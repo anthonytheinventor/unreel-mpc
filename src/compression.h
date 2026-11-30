@@ -12,6 +12,7 @@
 
 #include "bypass.h"
 #include "delay_line.h"
+#include "fast_math.h"
 #include "oversampler2x.h"
 #include "smoothed_value.h"
 
@@ -83,6 +84,20 @@ struct Compression {
     }
     static inline float dbToGainSimd(float db) { return db > kMinusInf ? std::pow(10.0f, db * 0.05f) : 0.0f; }
 
+    // compressionDB (gainToDb (|x|), dbP) then dbToGainSimd, for both lanes, with log2 and exp2 of a
+    // few parts in ten million in place of log10f, logf and powf
+    static inline F2 gainFast(F2 x, float dbP)
+    {
+        const F2 ax = vmax2(vabs(x), splat(1.0e-30f));
+        const F2 xDB = vmax2(fastLog2(ax) * 6.02059991f, splat(kMinusInf));   // 20 log10 |x|
+        const float window = 2.0f * dbP;
+        const F2 lnArg = vmax2(xDB + (window + 1.0f), splat(1.0f));           // >= 1 where it is used
+        const F2 above = fastLog2(lnArg) * 0.69314718f - dbP - xDB;
+        const F2 compDB = sel(xDB < -window, splat(dbP), above);
+        const F2 g = fastExp2(compDB * (0.05f * 3.32192809f));                // 10^(dB / 20)
+        return sel(compDB > kMinusInf, g, splat(0.0f));
+    }
+
     inline F2 compressOne(F2 x)
     {
         if (groupLeft == 0) {
@@ -95,7 +110,7 @@ struct Compression {
         --groupLeft;
         F2 g;
         if (groupDbPlus <= 0.0f) g = splat(groupGain);
-        else for (int c = 0; c < 2; ++c) g[c] = dbToGainSimd(compressionDB(gainToDb(std::fabs(x[c])), groupDbPlus));
+        else g = gainFast(x, groupDbPlus);
         // LevelDetector::processSample, per lane
         const F2 tau = sel(increasing, splat(tauAtt), splat(tauRel));
         const F2 lev = yOld + tau * (g - yOld);
