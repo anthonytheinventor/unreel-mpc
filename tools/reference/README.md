@@ -25,8 +25,8 @@ where n counts them in construction order. In a render (one processor, stereo, p
 | 0 | a JUCE static, before the processor | not audio |
 | 1 | `DegradeProcessor::random` | degrade filter frequency and gain variance per re-cook |
 | 2 | `ChewProcessor::random` | chew timing and power |
-| 3 | `WowProcess::driftRand` | the wow drift frequency per block |
-| 4 | `OHProcess::noiseGen` (chowdsp::Noise, Normal) | the wow Ornstein-Uhlenbeck noise |
+| 3 | `OHProcess::noiseGen` (chowdsp::Noise, Normal) | the wow Ornstein-Uhlenbeck noise (`WowProcess` declares `ohProc` before `driftRand`) |
+| 4 | `WowProcess::driftRand` | the wow drift frequency per block |
 | 5 | `MixGroupsController` | not audio |
 | 6, 7 | `DegradeNoise` left, right (created in `prepareToPlay`) | degrade noise |
 

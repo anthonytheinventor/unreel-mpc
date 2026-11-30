@@ -28,6 +28,30 @@ that both upstream and the port produce at the same level but along a different 
 match upstream closer than upstream matches itself, so `compare_stage.py --harness` measures that floor
 for each case and compares the port with it.
 
+## Results (2026-11-30, whole chain)
+
+`compare_stage.py ... "" --harness ... --port-arg=--align` over the whole reference set:
+
+- 91 stage renders (dry path, gains, mid/side, input filters and makeup, tone, compression, tape in
+  three modes, chew, degrade, wow, flutter, loss, Dry/Wet, parameter defaults): every one within
+  3 dB of upstream's floor or more than 120 dB down. The stages without the tape model match to
+  rounding: dry path, gains, mid/side, filters, tone, wow, flutter and the default loss to -570 dB
+  or better (identical), compression to -145 dB, chew to -180 dB, degrade to -136 dB, with every
+  random generator seeded as upstream's.
+- 98 renders of upstream's programs: the 81 programs in RK2, RK4 or NR4 mode, every one within 3 dB
+  of upstream's floor (that floor ranges from -82 to -42 dB, depending on how chaotic the program's
+  tape and random stages are). The 13 programs in NR8, STN or V1 are skipped.
+- The first 0.1 s is left out of the pass figure: the start-up ramps (Dry/Wet in the first block,
+  the 50 ms balance ramps) happen 41 samples earlier relative to the signal in Coercivity, which pads
+  its output to a constant 41 samples of latency.
+- The worn loss case's floor is -81 dB: the 76 Hz head-bump filter, in float, amplifies its own
+  rounding, in upstream as in the port.
+
+Upstream facts found on the way: the wow generators are created noise first, then drift (seeds 3
+and 4); skewed knobs set through JUCE can hold a value one float step from the typed one (Gap 5 is
+5.00000048), so `compare_stage.py` reads the values upstream holds from its harness
+(`--print-values`) and passes them to the port.
+
 ## Results (2026-11-30, tape stage)
 
 - `hyst_` cases (RK2, RK4, NR4, default and hot settings, six signals): every case within 3 dB of

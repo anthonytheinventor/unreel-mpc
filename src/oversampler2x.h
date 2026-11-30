@@ -7,20 +7,19 @@
 // of double per channel; the coefficients are the numbers JUCE's
 // FilterDesign::designIIRLowpassHalfBandPolyphaseAllpassMethod gives for upstream's settings (2x,
 // maximum quality: transition width 0.05 and -90 dB up, 0.06 and -75 dB down), printed by
-// tools/reference (RenderHarness --os-coeffs) and rounded to float. The design does not depend on
-// the sample rate. Upstream's latency for this pair is 3.1373 samples at the base rate.
+// tools/reference (RenderHarness --os-coeffs): the hysteresis stage's design in double rounded to
+// float, the compressor's design in float. The design does not depend on the sample rate. Its
+// latency is 3.1373 samples at the base rate.
 #pragma once
 
 #include "simd2.h"
 
 namespace co {
 
-struct Oversampler2x {
-    // Way up: 4 direct-path sections, then 3 delayed-path sections
-    static constexpr int kUpStages = 7, kUpDirect = 4;
-    // Way down: 3 direct-path sections, then 3 delayed-path sections
-    static constexpr int kDownStages = 6, kDownDirect = 3;
-
+// The hysteresis stage's filters (double design, rounded to float)
+struct HystFilters {
+    static constexpr int kUpStages = 7, kUpDirect = 4;       // 4 direct-path sections, 3 delayed
+    static constexpr int kDownStages = 6, kDownDirect = 3;   // 3 direct-path sections, 3 delayed
     static constexpr float kUp[kUpStages] = {
         0.045728148016233122f, 0.33250111173947311f, 0.66320202241939952f, 0.93385580374462795f,
         0.16808754571240941f, 0.50448575028293263f, 0.80378086791112258f,
@@ -29,6 +28,28 @@ struct Oversampler2x {
         0.054217525755190787f, 0.38308732729094908f, 0.74872094443642634f,
         0.19679796981431272f, 0.57313641114809111f, 0.914293709685017f,
     };
+};
+
+// The compressor's filters: the same settings designed in float (juce::dsp::Oversampling<float>)
+struct CompFilters {
+    static constexpr int kUpStages = 7, kUpDirect = 4;
+    static constexpr int kDownStages = 6, kDownDirect = 3;
+    static constexpr float kUp[kUpStages] = {
+        0.045728147029876709f, 0.3325011134147644f, 0.66320204734802246f, 0.93385583162307739f,
+        0.16808754205703735f, 0.50448572635650635f, 0.80378085374832153f,
+    };
+    static constexpr float kDown[kDownStages] = {
+        0.054217524826526642f, 0.38308733701705933f, 0.74872094392776489f,
+        0.19679796695709229f, 0.57313638925552368f, 0.91429370641708374f,
+    };
+};
+
+template <typename Filters>
+struct Oversampler2x {
+    static constexpr int kUpStages = Filters::kUpStages, kUpDirect = Filters::kUpDirect;
+    static constexpr int kDownStages = Filters::kDownStages, kDownDirect = Filters::kDownDirect;
+    static constexpr const float* kUp = Filters::kUp;
+    static constexpr const float* kDown = Filters::kDown;
 
     F2 vUp[kUpStages];
     F2 vDown[kDownStages];

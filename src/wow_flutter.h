@@ -1,0 +1,173 @@
+// wow_flutter.h: wow (a slow cosine plus an Ornstein-Uhlenbeck drift) and flutter (three cosines)
+// moving a delay line, then a 15 Hz DC blocker.
+//
+// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Modified from AnalogTapeModel (Plugin/Source/Processors/Timing_Effects/WowFlutterProcessor.cpp,
+// WowProcess.*, FlutterProcess.*, OHProcess.h), copyright (C) Jatin Chowdhury, GPL-3.0; the
+// Ornstein-Uhlenbeck process there is from ZetaCarinaeModules (Michael Hampton, GPL-3.0); with
+// chowdsp_utils' Noise (normal) and StateVariableFilter (GPL-3.0) and JUCE 6's Random (ISC), on
+// 2026-11-30 (GPL-3.0 section 5a). Changes: one modulation for both channels (upstream computes the
+// same values once per channel); per control block; a delay bound of 16384 samples.
+#pragma once
+
+#include "bypass.h"
+#include "dc_blocker.h"
+#include "delay_line.h"
+#include "juce_random.h"
+#include "smoothed_value.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace co {
+
+struct WowFlutter {
+    static constexpr int kDelaySize = 16384;
+    static constexpr float kTwoPi = 6.283185307f;              // MathConstants<float>::twoPi
+    static constexpr float kPi = 3.14159265358979323846f;
+    static constexpr float kDepthSlewMin = 0.001f;
+    static constexpr float kPhaseOff2 = 13.0f * kPi / 4.0f;
+    static constexpr float kPhaseOff3 = -kPi / 10.0f;
+
+    JuceRandom driftRand;       // WowProcess::driftRand
+    JuceRandom noiseRand;       // OHProcess::noiseGen
+    Bypass bypass;
+    DelayBuffer<kDelaySize> delay;
+    DCBlocker dc;
+    float fs = 44100.0f;
+    bool active = false;
+
+    // wow
+    Smoothed<float, true> wowDepth;
+    float wowPhase = 0.0f, wowDelta = 0.0f, wowAmp = 0.0f;
+    // Ornstein-Uhlenbeck
+    float ohNoise[kControlBlock];
+    float ohY = 1.0f, ohAmt = 0.0f, ohMean = 0.0f, ohDamping = 0.0f, ohSqrtDelta = 0.0f, ohT = 0.0f;
+    float lpfA1 = 0.0f, lpfA2 = 0.0f, lpfA3 = 0.0f, lpfAk = 0.0f, lpfS1 = 0.0f, lpfS2 = 0.0f;
+    // flutter
+    Smoothed<float, true> flutterDepth;
+    float fPhase1 = 0.0f, fPhase2 = 0.0f, fPhase3 = 0.0f;
+    float fDelta1 = 0.0f, fDelta2 = 0.0f, fDelta3 = 0.0f;
+    float fAmp1 = 0.0f, fAmp2 = 0.0f, fAmp3 = 0.0f, fDc = 0.0f;
+
+    void prepare(double sampleRate, bool onNow)
+    {
+        fs = (float)sampleRate;
+        bypass.prepare(onNow);
+        // WowProcess::prepare
+        wowDepth = Smoothed<float, true>();
+        wowDepth.reset(sampleRate, 0.05);
+        wowDepth.setCurrentAndTargetValue(kDepthSlewMin);
+        wowAmp = 1000.0f * 1000.0f / (float)sampleRate;
+        // OHProcess::prepare (y keeps its value across prepares, starting at 1)
+        ohSqrtDelta = 1.0f / std::sqrt((float)sampleRate);
+        ohT = 1.0f / (float)sampleRate;
+        lpfS1 = lpfS2 = 0.0f;
+        {
+            // chowdsp::SVFLowpass at 10 Hz, Q = 1 / sqrt 2
+            const float g = std::tan(kPi * 10.0f / (float)sampleRate);
+            const float k = 1.0f / (float)(1.0 / 1.4142135623730951);
+            const float gk = g + k;
+            lpfA1 = 1.0f / (1.0f + g * gk);
+            lpfA2 = g * lpfA1;
+            lpfA3 = g * lpfA2;
+            lpfAk = gk * lpfA1;
+        }
+        // FlutterProcess::prepare
+        flutterDepth = Smoothed<float, true>();
+        flutterDepth.reset(sampleRate, 0.05);
+        flutterDepth.setCurrentAndTargetValue(kDepthSlewMin);
+        fAmp1 = -230.0f * 1000.0f / fs;
+        fAmp2 = -80.0f * 1000.0f / fs;
+        fAmp3 = -99.0f * 1000.0f / fs;
+        fDc = 350.0f * 1000.0f / fs;
+        delay.reset();
+        dc.prepare(sampleRate, 15.0f);
+    }
+
+    // WowFlutterProcessor::processBlock up to the processing
+    void startBlock(bool onNow, float wowDepthK, float wowRateK, float wowVarK, float wowDriftK,
+                    float flutterDepthK, float flutterRateK)
+    {
+        const float curDepthWow = powf(wowDepthK, 3.0f);
+        const float wowFreq = powf(4.5f, wowRateK) - 1.0f;
+        // WowProcess::prepareBlock
+        wowDepth.setTargetValue(std::max(kDepthSlewMin, curDepthWow));
+        const float freqAdjust = wowFreq * (1.0f + std::pow(driftRand.nextFloat(), 1.25f) * wowDriftK);
+        wowDelta = kTwoPi * freqAdjust / fs;
+        // OHProcess::prepareBlock: a block of normal noise (chowdsp::Noise, gain 1 / 2.33)
+        const float gain = 1.0f / 2.33f;
+        for (float& v : ohNoise) {
+            const float radius = std::sqrt(-2.0f * std::log(1.0f - noiseRand.nextFloat()));
+            const float theta = kTwoPi * noiseRand.nextFloat();
+            v = 0.0f + (radius * std::sin(theta) / 1.41421356f) * gain;
+        }
+        const float a = std::pow(wowVarK, 1.25f);
+        ohAmt = a;
+        ohDamping = a * 20.0f + 1.0f;
+        ohMean = a;
+        // FlutterProcess::prepareBlock
+        const float curDepthFlutter = powf(powf(flutterDepthK, 3.0f) * 81.0f / 625.0f, 0.5f);
+        const float flutterFreq = 0.1f * powf(1000.0f, flutterRateK);
+        flutterDepth.setTargetValue(std::max(kDepthSlewMin, curDepthFlutter));
+        fDelta1 = kTwoPi * flutterFreq / fs;
+        fDelta2 = 2.0f * fDelta1;
+        fDelta3 = 3.0f * fDelta1;
+
+        const bool turnOff = !onNow || (wowDepth.target == kDepthSlewMin && flutterDepth.target == kDepthSlewMin);
+        active = bypass.startBlock(!turnOff);
+    }
+
+    void process(F2* x, int n, int pos)
+    {
+        for (int i = 0; i < n; ++i) {
+            if (!active) {
+                // processBypassed: the phases keep moving, the delay fills with silence
+                wowPhase += wowDelta;
+                fPhase1 += fDelta1;
+                fPhase2 += fDelta2;
+                fPhase3 += fDelta3;
+                delay.push(splat(0.0f));
+                continue;
+            }
+            // WowProcess::getLFO
+            wowPhase += wowDelta;
+            const float curDepth = wowDepth.getNextValue() * wowAmp;
+            ohY += ohSqrtDelta * ohNoise[pos + i] * ohAmt;
+            ohY += ohDamping * (ohMean - ohY) * ohT;
+            const float v3 = ohY - lpfS2;
+            const float v1 = lpfA2 * v3 + lpfA1 * lpfS1;
+            const float v2 = lpfA3 * v3 + lpfA2 * lpfS1 + lpfS2;
+            lpfS1 = 2.0f * v1 - lpfS1;
+            lpfS2 = 2.0f * v2 - lpfS2;
+            const float wowLFO = curDepth * (std::cos(wowPhase) + v2);
+            // FlutterProcess::getLFO
+            fPhase1 += fDelta1;
+            fPhase2 += fDelta2;
+            fPhase3 += fDelta3;
+            const float flutterLFO = flutterDepth.getNextValue()
+                                     * (fAmp1 * std::cos(fPhase1 + 0.0f) + fAmp2 * std::cos(fPhase2 + kPhaseOff2)
+                                        + fAmp3 * std::cos(fPhase3 + kPhaseOff3));
+            float len = (wowLFO + flutterLFO + fDc + curDepth) * fs / 1000.0f;
+            len = std::min(std::max(len, 0.0f), (float)(kDelaySize - 4));
+            const F2 dry = x[i];
+            delay.push(dry);
+            F2 y = dc.process(lagrange3(delay, lagrange3Split(len)));
+            x[i] = bypass.fading ? bypass.mix(y, dry) : y;
+        }
+    }
+
+    static void boundPhase(float& p)
+    {
+        while (p >= kTwoPi) p -= kTwoPi;
+    }
+    void endBlock()
+    {
+        boundPhase(wowPhase);
+        boundPhase(fPhase1);
+        boundPhase(fPhase2);
+        boundPhase(fPhase3);
+    }
+};
+
+} // namespace co

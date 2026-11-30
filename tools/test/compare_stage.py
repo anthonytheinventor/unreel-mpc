@@ -14,7 +14,10 @@ The tape model is sensitive to the last bit of its input: upstream itself, given
 one part in 2^23, moves by about -73 dB (a slow drift below 60 Hz that the DC blocker shapes). No port
 can match it closer than that. With --harness, each case is also rendered through upstream with the
 input nudged that much ("floor"), and a case passes when the port's "after" figure is within --margin
-(default 3 dB) of upstream's own floor. Without --harness a case passes below --limit (default -90 dB).
+(default 3 dB) of upstream's own floor, or below --exact (default -120 dB, where only rounding is
+left). Program cases (upstream's presets) need --harness: the values upstream holds after loading a
+program are read from it and given to the port; programs in NR8, STN or V1 mode are skipped, since
+the port does not have those modes. Without --harness a case passes below --limit (default -90 dB).
 Exit code 1 if any case fails.
 """
 import argparse
@@ -33,6 +36,7 @@ ap.add_argument("renders")
 ap.add_argument("prefixes", nargs="+")
 ap.add_argument("--harness", default=None, help="upstream RenderHarness (WSL path): measure the floor")
 ap.add_argument("--margin", type=float, default=3.0)
+ap.add_argument("--exact", type=float, default=-120.0, help="below this a case passes whatever the floor")
 ap.add_argument("--limit", type=float, default=-90.0)
 ap.add_argument("--out", default=None)
 ap.add_argument("--skip", type=float, default=0.1)
@@ -66,6 +70,7 @@ def rel(err, ref):
 
 
 NUDGE = np.float32(1.0 + 2.0 ** -23)
+UPSTREAM_ONLY = {"os_factor", "os_mode", "os_render_factor", "os_render_mode", "os_render_like_realtime", "mix_group"}
 failed = 0
 skip = int(args.skip * 44100)
 print(f"{'render':44s} {'all':>7s} {'after':>7s} {'peak':>7s} {'floor':>7s}"
@@ -73,19 +78,44 @@ print(f"{'render':44s} {'all':>7s} {'after':>7s} {'peak':>7s} {'floor':>7s}"
 for c in manifest["cases"]:
     if not any(c["name"].startswith(p) for p in args.prefixes):
         continue
-    if "program" in c["base"] or c["base"].get("single_prepare"):
+    if c["base"].get("single_prepare"):
         continue
     sets = ",".join(f"{k}={v}" for k, v in c["settings"].items())
+    port_sets = sets
+    if "program" in c["base"]:
+        # a program: every value upstream holds after loading it, for the parameters the port has
+        if not args.harness:
+            continue
+        hv = ["wsl", "-e", args.harness, "--render", f"--in={wsl_path(sig_dir / (c['signals'][0] + '.f32'))}",
+              "--out=/tmp/coercivity_values.f32", "--block=64", "--print-values", f"--program={c['base']['program']}"]
+        held = dict(l.split("=", 1) for l in subprocess.run(hv, check=True, env=env, capture_output=True,
+                                                             text=True).stdout.split() if "=" in l)
+        if float(held.get("mode", 0)) >= 3:
+            print(f"{c['name']:44s} skipped: mode {['RK2', 'RK4', 'NR4', 'NR8', 'STN', 'V1'][int(float(held['mode']))]}")
+            continue
+        port_sets = ",".join(f"{k}={v}" for k, v in held.items() if k not in UPSTREAM_ONLY)
+    elif args.harness and sets:
+        # the values upstream's processor actually holds for these settings (skewed knobs can land a
+        # float step away from the typed value), passed to the port as they are
+        hv = ["wsl", "-e", args.harness, "--render", f"--in={wsl_path(sig_dir / (c['signals'][0] + '.f32'))}",
+              "--out=/tmp/coercivity_values.f32", "--block=64", "--print-values", f"--set={sets}"]
+        if c["base"].get("defaults"):
+            hv.append("--defaults")
+        held = dict(l.split("=", 1) for l in subprocess.run(hv, check=True, env=env, capture_output=True,
+                                                             text=True).stdout.split() if "=" in l)
+        port_sets = ",".join(f"{k}={held.get(k, v)}" for k, v in c["settings"].items())
     for s in c["signals"]:
         stem = f"{c['name']}__{s}"
         out = out_dir / f"{stem}.f32"
         cmd = ["wsl", "-e", args.port, f"--in={wsl_path(sig_dir / (s + '.f32'))}",
                f"--out={wsl_path(out)}", f"--block={block}"]
-        if sets:
-            cmd.append(f"--set={sets}")
+        if port_sets:
+            cmd.append(f"--set={port_sets}")
+        cmd.append(f"--seed={manifest['seed']}")
         cmd += args.port_arg
         subprocess.run(cmd, check=True, env=env)
-        y, ref = load(out), load(ren_dir / f"{stem}.f32")
+        # the last 64 frames are left out: --align shifts the port's render by its padding
+        y, ref = load(out)[:-64], load(ren_dir / f"{stem}.f32")[:-64]
         e = y - ref
         a, b = rel(e, ref), rel(e[skip:], ref[skip:])
         pk = db(np.max(np.abs(e))) - db(np.max(np.abs(ref)) + 1e-30)
@@ -102,15 +132,17 @@ for c in manifest["cases"]:
                 hcmd.append("--prepare-twice")
             if c["base"].get("defaults"):
                 hcmd.append("--defaults")
+            if "program" in c["base"]:
+                hcmd.append(f"--program={c['base']['program']}")
             if sets:
                 hcmd.append(f"--set={sets}")
             subprocess.run(hcmd, check=True, env=env, capture_output=True)
-            f = rel((load(nudged_out) / float(NUDGE) - ref)[skip:], ref[skip:])
+            f = rel((load(nudged_out)[:-64] / float(NUDGE) - ref)[skip:], ref[skip:])
             floor_txt = f"{f:7.1f}"
-            ok = b <= f + args.margin
+            ok = b <= f + args.margin or b <= args.exact
         failed += 0 if ok else 1
         print(f"{stem:44s} {a:7.1f} {b:7.1f} {pk:7.1f} {floor_txt:>7s}{'' if ok else '  <-- FAIL'}")
 
-rule = f"within {args.margin:g} dB of upstream's floor" if args.harness else f"below {args.limit:g} dB"
+rule = f"within {args.margin:g} dB of upstream's floor or below {args.exact:g} dB" if args.harness else f"below {args.limit:g} dB"
 print(f"\n{failed} failed (pass: 'after {args.skip:g} s' {rule})")
 sys.exit(1 if failed else 0)

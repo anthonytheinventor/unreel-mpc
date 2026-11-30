@@ -19,7 +19,8 @@
 //       --latency-log one line per block: block index, reported latency in samples.
 //       --prepare-twice  call prepareToPlay twice before rendering (see the note at the call).
 //   RenderHarness --os-coeffs
-//       The allpass coefficients of the hysteresis stage's 2x up and down filters, and their latency.
+//       The allpass coefficients of the 2x up and down filters of the hysteresis stage (double) and
+//       of the compressor (float, integer latency), and their latencies.
 //
 // Random sources: run with CHOWTAPE_TEST_SEED=<n> so that every juce::Random gets a fixed seed
 // (patched into the test build of JUCE by juce_random_seed.patch). CHOWTAPE_TEST_SEED_TRACE=1
@@ -140,6 +141,11 @@ int renderCommand (ChowtapeModelAudioProcessor& proc, const juce::ArgumentList& 
         }
     }
 
+    // --print-values: every parameter's plain value as the processor holds it after the settings
+    if (args.containsOption ("--print-values"))
+        for (auto* r : rangedParams (proc))
+            std::printf ("%s=%.9g\n", r->paramID.toRawUTF8(), (double) r->convertFrom0to1 (r->getValue()));
+
     // Read input.
     std::ifstream in (inPath.toStdString(), std::ios::binary | std::ios::ate);
     if (! in)
@@ -203,9 +209,10 @@ int renderCommand (ChowtapeModelAudioProcessor& proc, const juce::ArgumentList& 
 // integer latency): JUCE designs one with transition width 0.10 * 0.5 and -90 dB for the way up and
 // 0.12 * 0.5 and -75 dB for the way down. Printed in the order Oversampling2TimesPolyphaseIIR uses
 // them: every direct-path allpass coefficient, then the delayed path's from its second section on.
-void printPolyphase (const char* name, double transitionWidth, double stopbandDb)
+template <typename T>
+void printPolyphase (const char* name, T transitionWidth, T stopbandDb)
 {
-    auto s = juce::dsp::FilterDesign<double>::designIIRLowpassHalfBandPolyphaseAllpassMethod (transitionWidth, stopbandDb);
+    auto s = juce::dsp::FilterDesign<T>::designIIRLowpassHalfBandPolyphaseAllpassMethod (transitionWidth, stopbandDb);
     std::vector<double> c;
     for (int i = 0; i < s.directPath.size(); ++i)
         c.push_back (s.directPath.getObjectPointer (i)->coefficients[0]);
@@ -218,10 +225,22 @@ void printPolyphase (const char* name, double transitionWidth, double stopbandDb
 
 int osCoeffsCommand()
 {
-    printPolyphase ("up", 0.10 * 0.5, -90.0);
-    printPolyphase ("down", 0.12 * 0.5, -75.0);
+    std::printf ("hysteresis (double, no integer latency)\n");
+    printPolyphase<double> ("up", 0.10 * 0.5, -90.0);
+    printPolyphase<double> ("down", 0.12 * 0.5, -75.0);
     juce::dsp::Oversampling<double> os (2, 1, juce::dsp::Oversampling<double>::filterHalfBandPolyphaseIIR, true, false);
     std::printf ("latency (base-rate samples): %.17g\n", os.getLatencyInSamples());
+
+    // The compressor's oversampler: float, with integer latency (a Thiran fractional delay after the
+    // way down). The design runs in float, so its coefficients can differ from the double ones.
+    std::printf ("compression (float, integer latency)\n");
+    printPolyphase<float> ("up", 0.10f * 0.5f, -90.0f);
+    printPolyphase<float> ("down", 0.12f * 0.5f, -75.0f);
+    juce::dsp::Oversampling<float> osu (2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false);
+    std::printf ("latency without the fractional delay: %.9g\n", (double) osu.getLatencyInSamples());
+    juce::dsp::Oversampling<float> osf (2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+    osf.initProcessing (64);
+    std::printf ("latency with it: %.9g\n", (double) osf.getLatencyInSamples());
     return 0;
 }
 } // namespace
@@ -239,6 +258,20 @@ int main (int argc, char* argv[])
         return renderCommand (*proc, args);
     if (args.containsOption ("--os-coeffs"))
         return osCoeffsCommand();
+    if (args.containsOption ("--bump"))
+    {
+        // the loss stage's head bump for --bump=speedIps,gapMicrons (LossFilter::calcHeadBumpFilter)
+        auto v = juce::StringArray::fromTokens (args.getValueForOption ("--bump"), ",", "");
+        const float speedIps = v[0].getFloatValue(), gapMeters = v[1].getFloatValue() * (float) 1.0e-6;
+        auto bumpFreq = speedIps * 0.0254f / (gapMeters * 500.0f);
+        auto gain = juce::jmax (1.5f * (1000.0f - std::abs (bumpFreq - 100.0f)) / 1000.0f, 1.0f);
+        auto c = juce::dsp::IIR::Coefficients<float>::makePeakFilter (kSampleRate, bumpFreq, 2.0f, gain);
+        std::printf ("freq %.9g gain %.9g:", (double) bumpFreq, (double) gain);
+        for (auto x : c->coefficients)
+            std::printf (" %.9g", (double) x);
+        std::printf ("\n");
+        return 0;
+    }
 
     std::cerr << "usage: RenderHarness --list OUT.json | --render --in IN.f32 --out OUT.f32 [options]" << std::endl;
     return 1;

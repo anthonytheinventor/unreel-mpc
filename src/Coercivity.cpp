@@ -16,10 +16,11 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
 // Public License for more details: <https://www.gnu.org/licenses/>.
 //
-// Signal flow (upstream's order; the stages marked "later" pass the signal through for now):
-//   input gain (later) -> input filters (later) -> mid/side (later) -> tone in (later)
-//   -> compression (later) -> TAPE (tape_stage.h) -> tone out (later) -> chew (later)
-//   -> degrade (later) -> wow/flutter (later) -> loss (later) -> output gain -> dry/wet (later)
+// Signal flow (upstream's order):
+//   input gain -> input filters (input_filters.h) -> mid/side (mid_side.h) -> tone in (tone.h)
+//   -> compression (compression.h) -> tape (tape_stage.h) -> tone out -> chew -> degrade
+//   (chew_degrade.h) -> wow/flutter (wow_flutter.h) -> loss (loss.h) -> latency pad -> mid/side out
+//   -> input filter makeup -> output gain -> dry/wet (the dry signal delayed to match) -> safety clear
 //
 // Control blocks: the MPC calls process() with 32 to 512 frames. The port reads the knobs, starts
 // ramps and crossfades once every 64 frames counted from the start (a control block), whatever the
@@ -31,10 +32,19 @@
 
 #include "mpc_plugin.h"
 
+#include "chew_degrade.h"
+#include "compression.h"
+#include "input_filters.h"
+#include "loss.h"
+#include "mid_side.h"
 #include "tape_stage.h"
+#include "tone.h"
+#include "wow_flutter.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
 
 namespace {
 
@@ -118,6 +128,22 @@ public:
             p.automatable = false;   // display only: the skin's reels and meters
             addParam(p);
         }
+        // Upstream seeds every random generator from the clock; so does Coercivity, per instance.
+        const auto t = (int64_t)std::chrono::steady_clock::now().time_since_epoch().count();
+        seedRandoms(t ^ (int64_t)(intptr_t)this);
+    }
+
+    // The random generators, numbered as upstream creates its juce::Random objects (see
+    // tools/reference/README.md): with seedRandoms(S) before the first prepare, each gets S * 1000 + n,
+    // the seeds the reference renders use, so the randomized stages match them sample for sample.
+    void seedRandoms(int64_t s)
+    {
+        degrade_.random.setSeed(s * 1000 + 1);
+        chew_.random.setSeed(s * 1000 + 2);
+        wow_.noiseRand.setSeed(s * 1000 + 3);   // WowProcess declares its OHProcess before driftRand
+        wow_.driftRand.setSeed(s * 1000 + 4);
+        degrade_.noiseRandom[0].setSeed(s * 1000 + 6);
+        degrade_.noiseRandom[1].setSeed(s * 1000 + 7);
     }
 
     void prepare(double sampleRate, int maxBlockSize) override
@@ -127,11 +153,31 @@ public:
         reset();
     }
 
+    // ChowtapeModelAudioProcessor::prepareToPlay
     void reset() override
     {
-        tape_.prepare(sampleRate_, get(kHystOn) >= 0.5f);
+        const double sr = sampleRate_;
+        inGain_.prepare();
+        inputFilters_.prepare(sr, on(kIfiltOn));
+        midSide_.prepare(sr, on(kMidSide));
+        tone_.prepare(sr);
+        comp_.prepare(sr, on(kCompOn));
+        tape_.prepare(sr, on(kHystOn));
+        degrade_.setKnobs(on(kDegPoint1x), get(kDegDepth), get(kDegAmt), get(kDegVar), get(kDegEnv));
+        degrade_.prepare(sr, on(kDegOn));
+        chew_.prepare(sr, on(kChewOn), get(kChewDepth), get(kChewFreq), get(kChewVar));
+        loss_.prepare(sr, on(kLossOn), get(kSpeed), get(kSpacing), get(kThick), get(kGap));
+        wow_.prepare(sr, on(kFlutterOn));
+        outGain_.prepare();
+        dryDelay_.reset();
+        padDelay_.reset();
+        pad_ = -1;
+        // DryWetProcessor: prepare sets the mix to the parameter divided by 100 (upstream divides the
+        // 0 to 1 value as if it were percent), so a fresh instance starts almost dry and reaches the
+        // knob over the first block
+        dryWet_ = lastDryWet_ = get(kDryWet) / 100.0f;
+        latency_ = constantLatency(sr);
         ctrlPos_ = 0;
-        gain_ = outGainTarget();
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -144,36 +190,23 @@ public:
         float* right = numOut > 1 ? ctx.outputs[1] : nullptr;
         const float* inL = (ctx.inputs != nullptr && ctx.numInputs > 0) ? ctx.inputs[0] : nullptr;
         const float* inR = (ctx.inputs != nullptr && ctx.numInputs > 1) ? ctx.inputs[1] : inL;
-        if (inL != left) {
-            if (inL != nullptr) std::copy(inL, inL + numFrames, left);
-            else std::fill(left, left + numFrames, 0.0f);
-        }
-        if (right != nullptr && inR != right) {
-            if (inR != nullptr) std::copy(inR, inR + numFrames, right);
-            else std::fill(right, right + numFrames, 0.0f);
-        }
 
-        float spare[co::kControlBlock];   // stands in for a missing right channel
         int pos = 0;
         while (pos < numFrames) {
             if (ctrlPos_ == 0) startControlBlock();
-            const int seg = std::min(numFrames - pos, co::kControlBlock - ctrlPos_);
-            float* l = left + pos;
-            float* r = right != nullptr ? right + pos : spare;
-            if (right == nullptr) std::copy(l, l + seg, spare);
-
-            tape_.process(l, r, seg);
-
-            for (int i = 0; i < seg; ++i) {
-                gain_ += gainStep_;
-                l[i] *= gain_;
-                if (right != nullptr) r[i] *= gain_;
+            const int n = std::min(numFrames - pos, co::kControlBlock - ctrlPos_);
+            co::F2 x[co::kControlBlock];
+            for (int i = 0; i < n; ++i)
+                x[i] = co::F2{inL != nullptr ? inL[pos + i] : 0.0f, inR != nullptr ? inR[pos + i] : 0.0f};
+            processSegment(x, n);
+            for (int i = 0; i < n; ++i) {
+                left[pos + i] = x[i][0];
+                if (right != nullptr) right[pos + i] = x[i][1];
             }
-
-            ctrlPos_ += seg;
-            pos += seg;
+            ctrlPos_ += n;
+            pos += n;
             if (ctrlPos_ == co::kControlBlock) {
-                tape_.endBlock();
+                endControlBlock();
                 ctrlPos_ = 0;
             }
         }
@@ -192,35 +225,189 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo info;
-        info.name         = "Coercivity";
-        info.vendor       = "anthonytheinventor";   // must match plugin.json "manufacturer"
-        info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
-        info.version      = 1000;
-        info.isInstrument = false;
-        info.numInputs    = 2;
-        info.numOutputs   = 2;
-        info.tailSamples  = 4410;
+        info.name           = "Coercivity";
+        info.vendor         = "anthonytheinventor";   // must match plugin.json "manufacturer"
+        info.uniqueId       = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
+        info.version        = 1000;
+        info.isInstrument   = false;
+        info.numInputs      = 2;
+        info.numOutputs     = 2;
+        info.tailSamples    = 4410;
+        info.latencySamples = constantLatency(44100.0);
         return info;
     }
 
     static constexpr char kUid[5] = "ASpw";
 
+    bool on(int index) const { return get(index) >= 0.5f; }
+
+    // The stages' latencies as upstream reports them (LossFilter, HysteresisProcessor and
+    // CompressionProcessor::getLatencySamples), summed in upstream's order.
+    static float lossLatency(double sr) { return (float)(int)(64.0f * ((float)sr / 44100.0f)) / 2.0f; }
+    static constexpr float kHystLatency = (float)3.137320896310392 + 1.4f;   // 2x filters + upstream's allowance
+    static constexpr float kCompLatency = 4.0f;                                // 2x filters + Thiran delay
+    float upstreamLatency(bool lossOn, bool hystOn, bool compOn) const
+    {
+        return (lossOn && kLossReady ? lossLatency(sampleRate_) : 0.0f) + (hystOn ? kHystLatency : 0.0f)
+               + (compOn ? kCompLatency : 0.0f);
+    }
+
+    // Upstream reports a latency that changes with the switches, every block. The MPC reads latency
+    // once, so Coercivity reports the latency with every stage on, and pads the processed signal by
+    // whole samples when stages are off so the total stays there.
+    static int constantLatency(double sr)
+    {
+        return (int)std::lround(lossLatency(sr) + kHystLatency + kCompLatency);
+    }
+
     // Everything upstream does once per host block happens here, once per 64 frames.
     void startControlBlock()
     {
-        tape_.startBlock(get(kHystOn) >= 0.5f, (int)std::lround(get(kMode)),
-                         get(kDrive), get(kSat), get(kWidth));
-        const float g1 = outGainTarget();
-        gainStep_ = (g1 - gain_) / (float)co::kControlBlock;
+        inGain_.setGain(co::dbToGain(get(kInGain)));
+        outGain_.setGain(co::dbToGain(get(kOutGain)));
+        dryWet_ = get(kDryWet);
+
+        inputFilters_.startBlock(on(kIfiltOn), get(kIfiltLow), get(kIfiltHigh));
+        midSide_.startInput(get(kBalance));
+        tone_.startIn(on(kToneOn), get(kBass), get(kTreble), get(kToneFreq));
+        comp_.startBlock(on(kCompOn), get(kCompAmt), get(kCompAttack), get(kCompRelease));
+        tape_.startBlock(on(kHystOn), (int)std::lround(get(kMode)), get(kDrive), get(kSat), get(kWidth));
+        tone_.startOut(on(kToneOn), get(kBass), get(kTreble), get(kToneFreq));
+        chew_.startBlock(on(kChewOn), get(kChewDepth), get(kChewFreq), get(kChewVar));
+        degrade_.setKnobs(on(kDegPoint1x), get(kDegDepth), get(kDegAmt), get(kDegVar), get(kDegEnv));
+        degrade_.startBlock(on(kDegOn));
+        wow_.startBlock(on(kFlutterOn), get(kWowDepth), get(kWowRate), get(kWowVar), get(kWowDrift),
+                        get(kFlutterDepth), get(kFlutterRate));
+        loss_.startBlock(on(kLossOn), get(kSpeed), get(kSpacing), get(kThick), get(kGap), get(kAzimuth));
+
+        // ChowtapeModelAudioProcessor::latencyCompensation, plus the pad
+        const float lat = upstreamLatency(on(kLossOn), on(kHystOn), on(kCompOn));
+        const int newPad = latency_ - (int)std::lround(lat);
+        padFrom_ = pad_ < 0 ? newPad : pad_;
+        pad_ = newPad;
+        padFade_ = padFrom_ != pad_;
+        const float dryDelay = (dryWet_ < 0.15f ? (float)std::lround(lat) : lat) + (float)pad_;
+        dryRead_ = co::lagrange5Split(dryDelay);
+        inputFilters_.startMakeupBlock(on(kIfiltOn), on(kIfiltMakeup), lat + (float)pad_);
+
+        midSide_.startOutput(on(kMidSide), on(kStereoMakeup), get(kBalance));
+        inGain_.blockStart();
+        outGain_.blockStart();
+        dryWetStart_ = lastDryWet_;
+        dryWetInc_ = (dryWet_ - lastDryWet_) / (float)co::kControlBlock;
+        dryWetRamp_ = dryWet_ != lastDryWet_;
+        lastDryWet_ = dryWet_;
     }
 
-    float outGainTarget() const { return std::pow(10.0f, get(kOutGain) / 20.0f); }
+    void endControlBlock()
+    {
+        comp_.endBlock();
+        tape_.endBlock();
+        wow_.endBlock();
+        loss_.endBlock();
+        midSide_.endBlock();
+    }
+
+    void processSegment(co::F2* x, int n)
+    {
+        co::F2 dry[co::kControlBlock];
+        for (int i = 0; i < n; ++i) dry[i] = x[i];
+
+        inGain_.process(x, n, ctrlPos_);
+        inputFilters_.process(x, n, ctrlPos_);
+        midSide_.processInput(x, n);
+        tone_.in.process(x, n);
+        comp_.process(x, n);
+        tape_.process(x, n);
+        tone_.out.process(x, n);
+        chew_.process(x, n);
+        degrade_.process(x, n, ctrlPos_);
+        wow_.process(x, n, ctrlPos_);
+        loss_.process(x, n, ctrlPos_);
+
+        for (int i = 0; i < n; ++i) {
+            // the pad, faded across the block when it changes
+            padDelay_.push(x[i]);
+            if (padFade_) {
+                const float t = (float)(ctrlPos_ + i) / (float)co::kControlBlock;
+                x[i] = padDelay_.at(padFrom_) * (1.0f - t) + padDelay_.at(pad_) * t;
+            } else {
+                x[i] = padDelay_.at(pad_);
+            }
+            // the dry signal, delayed to match
+            dryDelay_.push(dry[i]);
+            dry[i] = co::lagrange5(dryDelay_, dryRead_);
+        }
+
+        midSide_.processOutput(x, n);
+        inputFilters_.processMakeup(x, n, ctrlPos_);
+        outGain_.process(x, n, ctrlPos_);
+
+        // DryWetProcessor
+        for (int i = 0; i < n; ++i) {
+            if (dryWetRamp_) {
+                const float g = dryWetStart_ + dryWetInc_ * (float)(ctrlPos_ + i);
+                x[i] = x[i] * g + dry[i] * (1.0f - g);
+            } else {
+                x[i] = x[i] * dryWet_ + dry[i] * (1.0f - dryWet_);
+            }
+        }
+
+        // chowdsp::BufferMath::sanitizeBuffer: clear the block if anything is NaN, infinite or at
+        // least 100 (here per piece of a control block, since earlier pieces are already out)
+        bool bad = false;
+        for (int i = 0; i < n; ++i)
+            for (int c = 0; c < 2; ++c)
+                if (!(std::fabs(x[i][c]) < 100.0f)) bad = true;
+        if (bad)
+            for (int i = 0; i < n; ++i) x[i] = co::splat(0.0f);
+    }
+
+    // GainProcessor: a ramp across one block whenever the gain changes
+    struct GainStage {
+        float cur = 1.0f, old = 0.0f, start = 1.0f, inc = 0.0f;
+        bool ramp = false;
+        void prepare() { old = cur; }
+        void setGain(float g)
+        {
+            if (g == cur) return;
+            old = cur;
+            cur = g;
+        }
+        void blockStart()
+        {
+            ramp = cur != old;
+            start = old;
+            inc = (cur - old) / (float)co::kControlBlock;
+            old = cur;
+        }
+        void process(co::F2* x, int n, int pos) const
+        {
+            for (int i = 0; i < n; ++i) x[i] = x[i] * (ramp ? start + inc * (float)(pos + i) : cur);
+        }
+    };
+
+    static constexpr bool kLossReady = true;
 
     double sampleRate_ = 44100.0;
-    co::TapeStage tape_;
     int ctrlPos_ = 0;
-    float gain_ = 1.0f;
-    float gainStep_ = 0.0f;
+    GainStage inGain_, outGain_;
+    co::InputFilters inputFilters_;
+    co::MidSide midSide_;
+    co::ToneControl tone_;
+    co::Compression comp_;
+    co::TapeStage tape_;
+    co::Chew chew_;
+    co::Degrade degrade_;
+    co::WowFlutter wow_;
+    co::Loss loss_;
+    co::DelayBuffer<128> padDelay_;
+    co::DelayBuffer<128> dryDelay_;
+    co::FracDelay dryRead_;
+    int latency_ = 41, pad_ = -1, padFrom_ = 0;
+    bool padFade_ = false;
+    float dryWet_ = 1.0f, lastDryWet_ = 1.0f, dryWetStart_ = 1.0f, dryWetInc_ = 0.0f;
+    bool dryWetRamp_ = false;
 };
 
 MPC_PLUGIN_ENTRY(Coercivity)

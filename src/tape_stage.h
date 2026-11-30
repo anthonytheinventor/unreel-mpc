@@ -14,6 +14,7 @@
 //   - V1 and STN modes, NR8 and the bias oscillator are left out.
 #pragma once
 
+#include "bypass.h"
 #include "dc_blocker.h"
 #include "hysteresis.h"
 #include "oversampler2x.h"
@@ -21,13 +22,11 @@
 
 namespace co {
 
-constexpr int kControlBlock = 64;
-
 struct TapeStage {
     static constexpr int kRampSteps = 500;      // upstream's numSteps, counted at the oversampled rate
     static constexpr float kDcFreq = 35.0f;
 
-    Oversampler2x os;
+    Oversampler2x<HystFilters> os;
     Hysteresis hyst;
     DCBlocker dc;
     SmoothedValue<false> drive, width, sat;     // width is 1 - Bias, as upstream passes it
@@ -35,11 +34,9 @@ struct TapeStage {
 
     Solver solver = kRK4;                       // upstream's initial value; the first block sets it
     float clipLevel = 20.0f;
-    bool prevOn = true;
+    Bypass bypass;
     bool active = false;                        // this control block runs the stage
     bool smoothing = false;                     // this control block re-cooks the solver every sample
-    bool fading = false;
-    float wetGain = 1.0f, wetInc = 0.0f, dryGain = 0.0f, dryInc = 0.0f;
 
     // HysteresisProcessor::prepareToPlay. The smoothers keep their values (upstream only resets
     // their step counts), so a fresh instance ramps Drive, Bias and Saturation up from 0 at the start.
@@ -54,8 +51,8 @@ struct TapeStage {
         hyst.reset();
         makeup.reset(kRampSteps);
         dc.prepare(sampleRate, kDcFreq);
-        prevOn = onNow;
-        active = fading = false;
+        bypass.prepare(onNow);
+        active = false;
     }
 
     void setSolver(int mode)
@@ -71,22 +68,8 @@ struct TapeStage {
     // HysteresisProcessor::processBlock). Knob values as the parameters hold them.
     void startBlock(bool onNow, int mode, float driveKnob, float satKnob, float biasKnob)
     {
-        if (!onNow && !prevOn) {
-            active = false;
-            return;
-        }
-        active = true;
-        fading = onNow != prevOn;
-        if (fading) {
-            // BypassProcessor::processBlockOut: the processed signal ramps from 0 to 1 (switching on)
-            // or 1 to 0 (switching off) across the block, the unprocessed one the other way.
-            const float start = onNow ? 0.0f : 1.0f;
-            wetGain = start;
-            wetInc = ((1.0f - start) - start) / (float)kControlBlock;
-            dryGain = 1.0f - start;
-            dryInc = (start - (1.0f - start)) / (float)kControlBlock;
-            prevOn = onNow;
-        }
+        active = bypass.startBlock(onNow);
+        if (!active) return;
         setSolver(mode);
         drive.setTargetValue((double)driveKnob);
         sat.setTargetValue((double)satKnob);
@@ -102,13 +85,13 @@ struct TapeStage {
     }
 
     // n frames, all inside the current control block, in place
-    void process(float* left, float* right, int n)
+    void process(F2* x, int n)
     {
         if (!active) return;
         switch (solver) {
-            case kRK2: smoothing ? run<kRK2, true>(left, right, n) : run<kRK2, false>(left, right, n); break;
-            case kRK4: smoothing ? run<kRK4, true>(left, right, n) : run<kRK4, false>(left, right, n); break;
-            case kNR4: smoothing ? run<kNR4, true>(left, right, n) : run<kNR4, false>(left, right, n); break;
+            case kRK2: smoothing ? run<kRK2, true>(x, n) : run<kRK2, false>(x, n); break;
+            case kRK4: smoothing ? run<kRK4, true>(x, n) : run<kRK4, false>(x, n); break;
+            case kNR4: smoothing ? run<kNR4, true>(x, n) : run<kNR4, false>(x, n); break;
         }
     }
 
@@ -126,24 +109,19 @@ private:
     }
 
     template <Solver S, bool smooth>
-    void run(float* left, float* right, int n)
+    void run(F2* x, int n)
     {
         const F2 lo = splat(-clipLevel), hi = splat(clipLevel);
         for (int i = 0; i < n; ++i) {
-            const F2 dry = F2{left[i], right[i]};
-            const F2 x = vmin2(vmax2(dry, lo), hi);   // the input clip that keeps the solver stable
+            const F2 dry = x[i];
+            const F2 c = vmin2(vmax2(dry, lo), hi);   // the input clip that keeps the solver stable
             F2 u0, u1;
-            os.up(x, u0, u1);
+            os.up(c, u0, u1);
             const F2 y0 = solve<S, smooth>(u0);
             const F2 y1 = solve<S, smooth>(u1);
             F2 y = dc.process(os.down(y0, y1));
-            if (fading) {
-                y = y * wetGain + dry * dryGain;
-                wetGain += wetInc;
-                dryGain += dryInc;
-            }
-            left[i] = y[0];
-            right[i] = y[1];
+            if (bypass.fading) y = bypass.mix(y, dry);
+            x[i] = y;
         }
     }
 };
