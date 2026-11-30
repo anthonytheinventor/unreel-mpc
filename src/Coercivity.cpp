@@ -47,6 +47,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <condition_variable>
 #include <cstring>
 #include <mutex>
@@ -145,6 +146,8 @@ public:
         // Upstream seeds every random generator from the clock; so does Coercivity, per instance.
         const auto t = (int64_t)std::chrono::steady_clock::now().time_since_epoch().count();
         seedRandoms(t ^ (int64_t)(intptr_t)this);
+        // Tests (bit checks, counts) set COERCIVITY_SEED so every run repeats itself
+        if (const char* s = std::getenv("COERCIVITY_SEED")) seedRandoms(std::atoll(s));
         startNotifier();
     }
 

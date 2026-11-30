@@ -32,6 +32,7 @@ struct Compression {
     I2 increasing = I2{-1, -1};
     bool active = false;
     float groupDbPlus = 0.0f;   // dbPlus for the current group of four oversampled samples
+    float groupGain = 1.0f;     // the gain of the group, when it does not depend on the input
     int groupLeft = 0;
 
     void prepare(double sampleRate, bool onNow)
@@ -87,10 +88,14 @@ struct Compression {
         if (groupLeft == 0) {
             groupDbPlus = dbPlus.skip(kSimdWidth);
             groupLeft = kSimdWidth;
+            // at an amount of 0 dB or less compressionDB is the amount itself, whatever the input:
+            // one gain for the whole group
+            if (groupDbPlus <= 0.0f) groupGain = dbToGainSimd(groupDbPlus);
         }
         --groupLeft;
         F2 g;
-        for (int c = 0; c < 2; ++c) g[c] = dbToGainSimd(compressionDB(gainToDb(std::fabs(x[c])), groupDbPlus));
+        if (groupDbPlus <= 0.0f) g = splat(groupGain);
+        else for (int c = 0; c < 2; ++c) g[c] = dbToGainSimd(compressionDB(gainToDb(std::fabs(x[c])), groupDbPlus));
         // LevelDetector::processSample, per lane
         const F2 tau = sel(increasing, splat(tauAtt), splat(tauRel));
         const F2 lev = yOld + tau * (g - yOld);

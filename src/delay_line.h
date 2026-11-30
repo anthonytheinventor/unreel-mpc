@@ -44,7 +44,7 @@ struct FracDelay {
 inline FracDelay lagrange3Split(float delay)
 {
     FracDelay d;
-    d.i = (int)std::floor(delay);
+    d.i = (int)delay;   // every delay here is 0 or more, so this is floor (and costs no call)
     d.f = delay - (float)d.i;
     if (d.i >= 1) { d.f += 1.0f; d.i -= 1; }
     return d;
@@ -66,7 +66,7 @@ inline F2 lagrange3(const DelayBuffer<N>& b, FracDelay d)
 inline FracDelay lagrange5Split(float delay)
 {
     FracDelay d;
-    d.i = (int)std::floor(delay);
+    d.i = (int)delay;   // every delay here is 0 or more, so this is floor (and costs no call)
     d.f = delay - (float)d.i;
     if (d.i >= 2) { d.f += 2.0f; d.i -= 2; }
     return d;

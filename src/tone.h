@@ -22,6 +22,7 @@ struct ToneStage {
     float b0 = 1.0f, b1 = 0.0f, a1 = 0.0f;
     F2 z1 = splat(0.0f);
     float fs = 44100.0f;
+    float lastFc = -1.0f, lastK = 0.0f;
     bool smoothing = false;
 
     // chowdsp CoefficientCalculators::calcFirstOrderShelf, then ConformalMaps bilinear
@@ -34,7 +35,11 @@ struct ToneStage {
             return;
         }
         const float rhoRecip = 1.0f / std::sqrt(hg / lg);
-        const float K = 1.0f / std::tan(3.14159265358979323846f * fc / fs);
+        if (fc != lastFc) {   // the tangent only when the frequency moved
+            lastFc = fc;
+            lastK = 1.0f / std::tan(3.14159265358979323846f * fc / fs);
+        }
+        const float K = lastK;
         const float bs0 = hg * rhoRecip, bs1 = lg, as0 = rhoRecip, as1 = 1.0f;
         const float a0inv = 1.0f / (as0 * K + as1 * 1.0f);
         b0 = (bs0 * K + bs1 * 1.0f) * a0inv;
@@ -45,6 +50,7 @@ struct ToneStage {
     void prepare(double sampleRate)
     {
         fs = (float)sampleRate;
+        lastFc = -1.0f;
         for (auto* v : {&lowGain, &highGain, &tFreq}) *v = Smoothed<float, true>();
         lowGain.reset(sampleRate, 0.05);
         lowGain.setCurrentAndTargetValue(1.0f);

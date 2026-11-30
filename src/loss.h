@@ -24,31 +24,41 @@ struct Loss {
     static constexpr float kTwoPi = 6.283185307f;
     static constexpr float kPi = 3.14159265358979323846f;
 
-    // FIR: chowdsp::FIRFilter, y = sum h[k] x[n - k]
+    // FIR: chowdsp::FIRFilter, y = sum h[k] x[n - k]. As there, the state is stored twice in a row
+    // so every read is contiguous, and the taps go four at a time per channel, summed at the end as
+    // xsimd's reduce_add does: (a0 + a2) + (a1 + a3). The order is padded to a multiple of four with
+    // zero taps.
+    typedef float F4 __attribute__((vector_size(16)));
     struct Fir {
-        float h[kMaxOrder] = {};
-        F2 z[kMaxOrder];
+        float h[kMaxOrder + 4] = {};
+        float zl[2 * kMaxOrder + 8], zr[2 * kMaxOrder + 8];
         int w = 0;
         void reset()
         {
-            for (F2& v : z) v = splat(0.0f);
+            for (float& v : zl) v = 0.0f;
+            for (float& v : zr) v = 0.0f;
             w = 0;
         }
         inline void push(F2 x, int order)
         {
             w = (w == 0 ? order - 1 : w - 1);
-            z[w] = x;
+            zl[w] = zl[w + order] = x[0];
+            zr[w] = zr[w + order] = x[1];
         }
         inline F2 out(int order) const
         {
-            // four accumulators, summed as xsimd's reduce_add does: (a0 + a2) + (a1 + a3)
-            F2 a[4] = {splat(0.0f), splat(0.0f), splat(0.0f), splat(0.0f)};
-            int idx = w;
-            for (int k = 0; k < order; ++k) {
-                a[k & 3] += h[k] * z[idx];
-                idx = (idx + 1 == order) ? 0 : idx + 1;
+            F4 al = {0.0f, 0.0f, 0.0f, 0.0f}, ar = al;
+            const float* l = zl + w;
+            const float* r = zr + w;
+            for (int k = 0; k < order; k += 4) {
+                F4 hk, lk, rk;
+                __builtin_memcpy(&hk, h + k, 16);
+                __builtin_memcpy(&lk, l + k, 16);
+                __builtin_memcpy(&rk, r + k, 16);
+                al += hk * lk;
+                ar += hk * rk;
             }
-            return (a[0] + a[2]) + (a[1] + a[3]);
+            return F2{(al[0] + al[2]) + (al[1] + al[3]), (ar[0] + ar[2]) + (ar[1] + ar[3])};
         }
     };
 
@@ -98,6 +108,10 @@ struct Loss {
     Fir fir[2];
     Peak bump[2];
     float coefs[kMaxOrder] = {};   // LossFilter::currentCoefs: kept, and added to, across updates
+    // cosf (2 pi k n / order) for n < order / 2, k < order: the same values upstream computes on every
+    // update, worked out once at prepare
+    float cosTab[kMaxOrder / 2 * kMaxOrder];
+    int cosTabOrder = 0;
     float H[kMaxOrder] = {};
     int order = 64;
     int active = 0;
@@ -129,8 +143,9 @@ struct Loss {
         }
         for (int n = 0; n < order / 2; n++) {
             const int idx = order / 2 + n;
+            const float* c = cosTab + n * order;
             for (int k = 0; k < order; k++)
-                coefs[idx] += H[k] * cosf(kTwoPi * (float)k * (float)n / (float)order);
+                coefs[idx] += H[k] * c[k];
             coefs[idx] /= (float)order;
             coefs[order / 2 - n] = coefs[idx];
         }
@@ -145,6 +160,12 @@ struct Loss {
     {
         fs = (float)sampleRate;
         order = std::min(kMaxOrder, (int)(64.0f * ((float)fs / 44100.0f)));
+        if (cosTabOrder != order) {
+            for (int n = 0; n < order / 2; n++)
+                for (int k = 0; k < order; k++)
+                    cosTab[n * order + k] = cosf(kTwoPi * (float)k * (float)n / (float)order);
+            cosTabOrder = order;
+        }
         bump[0].reset();
         bump[1].reset();
         calcCoefs(speed, spacing, thickness, gap, bump[active]);
