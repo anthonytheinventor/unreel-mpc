@@ -1,0 +1,7 @@
+# Keep Unix line endings everywhere (the Open MPC zips and the MPC's own tools want LF).
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.gz binary
+*.profdata binary
+*.pdf binary

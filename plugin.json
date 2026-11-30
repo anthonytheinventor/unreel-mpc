@@ -1,0 +1,25 @@
+{
+  "name": "Coercivity",
+  "manufacturer": "anthonytheinventor",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "ASpw",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "Coercivity",
+  "knobs": [
+    {
+      "parameter": 0,
+      "label": "Output"
+    }
+  ],
+  "shiftKnobs": [],
+  "file32": "VST/coercivity-arm32.so",
+  "file64": "VST/coercivity-arm64.so",
+  "description": "Coercivity: a tape machine model for the MPC, ported from CHOW Tape Model (GPL-3.0).",
+  "author": "anthonytheinventor",
+  "url": "",
+  "license": "GPL-3.0-or-later"
+}
