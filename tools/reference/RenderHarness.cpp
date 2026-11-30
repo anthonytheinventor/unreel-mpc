@@ -1,0 +1,214 @@
+// RenderHarness: renders audio through upstream's ChowtapeModelAudioProcessor (AnalogTapeModel 2.11.4,
+// commit 604372e) to make the reference files Coercivity is tested against. GPL-3.0, like upstream.
+//
+// It is built inside the upstream source tree (see build_reference.sh), never shipped.
+//
+// Commands
+//   RenderHarness --list OUT.json
+//       Every parameter (index, id, name, plain range, default, value after construction, choices),
+//       every program, and the latency reported after prepare at 44.1 kHz.
+//   RenderHarness --render --in IN.f32 --out OUT.f32 [--program N | --defaults] [--set id=v,id=v]
+//                 [--block N] [--latency-log FILE]
+//       IN.f32 / OUT.f32: interleaved stereo float32 at 44.1 kHz, no header.
+//       --program N   upstream program number (0 = the first; see --list). Without it the processor
+//                     keeps what its constructor loaded (upstream's Default preset).
+//       --defaults    every parameter set to its declared default instead.
+//       --set         plain values (dB, Hz, 0..1 for percent parameters, 0/1 for switches, the choice
+//                     index for choices), applied after --program / --defaults.
+//       --block N     frames per processBlock call (default 64), fixed for the whole render.
+//       --latency-log one line per block: block index, reported latency in samples.
+//       --prepare-twice  call prepareToPlay twice before rendering (see the note at the call).
+//
+// Random sources: run with CHOWTAPE_TEST_SEED=<n> so that every juce::Random gets a fixed seed
+// (patched into the test build of JUCE by juce_random_seed.patch). CHOWTAPE_TEST_SEED_TRACE=1
+// prints which object each seed went to.
+
+#include "../PluginProcessor.h"
+
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <vector>
+
+namespace
+{
+constexpr double kSampleRate = 44100.0;
+
+std::vector<juce::RangedAudioParameter*> rangedParams (juce::AudioProcessor& p)
+{
+    std::vector<juce::RangedAudioParameter*> out;
+    for (auto* param : p.getParameters())
+        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (param))
+            out.push_back (r);
+    return out;
+}
+
+juce::String jsonEscape (const juce::String& s)
+{
+    return s.replace ("\\", "\\\\").replace ("\"", "\\\"");
+}
+
+int listCommand (ChowtapeModelAudioProcessor& proc, const juce::File& outFile)
+{
+    juce::String json = "{\n  \"parameters\": [\n";
+    auto params = rangedParams (proc);
+    for (size_t i = 0; i < params.size(); ++i)
+    {
+        auto* r = params[i];
+        const auto& range = r->getNormalisableRange();
+        json << "    {\"index\": " << (int) i << ", \"id\": \"" << jsonEscape (r->getParameterID())
+             << "\", \"name\": \"" << jsonEscape (r->getName (128)) << "\""
+             << ", \"min\": " << juce::String (range.start, 9) << ", \"max\": " << juce::String (range.end, 9)
+             << ", \"interval\": " << juce::String (range.interval, 9) << ", \"skew\": " << juce::String (range.skew, 9)
+             << ", \"symmetricSkew\": " << (range.symmetricSkew ? "true" : "false")
+             << ", \"default\": " << juce::String (r->convertFrom0to1 (r->getDefaultValue()), 9)
+             << ", \"value\": " << juce::String (r->convertFrom0to1 (r->getValue()), 9)
+             << ", \"steps\": " << r->getNumSteps();
+        if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (r))
+        {
+            json << ", \"choices\": [";
+            for (int k = 0; k < c->choices.size(); ++k)
+                json << (k ? ", " : "") << "\"" << jsonEscape (c->choices[k]) << "\"";
+            json << "]";
+        }
+        json << "}" << (i + 1 < params.size() ? "," : "") << "\n";
+    }
+    json << "  ],\n  \"programs\": [\n";
+    for (int i = 0; i < proc.getNumPrograms(); ++i)
+        json << "    {\"index\": " << i << ", \"name\": \"" << jsonEscape (proc.getProgramName (i)) << "\"}"
+             << (i + 1 < proc.getNumPrograms() ? "," : "") << "\n";
+    json << "  ],\n";
+    proc.prepareToPlay (kSampleRate, 64);
+    json << "  \"latencyAfterPrepare\": " << proc.getLatencySamples() << "\n}\n";
+    proc.releaseResources();
+    if (! outFile.replaceWithText (json))
+        return 1;
+    std::cout << "wrote " << outFile.getFullPathName() << " (" << (int) params.size() << " parameters, "
+              << proc.getNumPrograms() << " programs)" << std::endl;
+    return 0;
+}
+
+bool setPlain (ChowtapeModelAudioProcessor& proc, const juce::String& id, float plain)
+{
+    for (auto* r : rangedParams (proc))
+        if (r->getParameterID() == id)
+        {
+            r->setValueNotifyingHost (r->convertTo0to1 (plain));
+            return true;
+        }
+    std::cerr << "unknown parameter id: " << id << std::endl;
+    return false;
+}
+
+int renderCommand (ChowtapeModelAudioProcessor& proc, const juce::ArgumentList& args)
+{
+    const auto inPath = args.getValueForOption ("--in");
+    const auto outPath = args.getValueForOption ("--out");
+    if (inPath.isEmpty() || outPath.isEmpty())
+    {
+        std::cerr << "--render needs --in and --out" << std::endl;
+        return 1;
+    }
+    const int block = args.containsOption ("--block") ? args.getValueForOption ("--block").getIntValue() : 64;
+    if (block < 1 || block > 8192)
+        return 1;
+
+    if (args.containsOption ("--program"))
+    {
+        const int prog = args.getValueForOption ("--program").getIntValue();
+        if (prog < 0 || prog >= proc.getNumPrograms())
+        {
+            std::cerr << "program out of range" << std::endl;
+            return 1;
+        }
+        proc.setCurrentProgram (prog);
+    }
+    if (args.containsOption ("--defaults"))
+        for (auto* r : rangedParams (proc))
+            r->setValueNotifyingHost (r->getDefaultValue());
+
+    if (args.containsOption ("--set"))
+    {
+        for (auto& kv : juce::StringArray::fromTokens (args.getValueForOption ("--set"), ",", ""))
+        {
+            const auto id = kv.upToFirstOccurrenceOf ("=", false, false).trim();
+            const auto v = kv.fromFirstOccurrenceOf ("=", false, false).trim().getFloatValue();
+            if (! setPlain (proc, id, v))
+                return 1;
+        }
+    }
+
+    // Read input.
+    std::ifstream in (inPath.toStdString(), std::ios::binary | std::ios::ate);
+    if (! in)
+    {
+        std::cerr << "cannot read " << inPath << std::endl;
+        return 1;
+    }
+    const auto bytes = (size_t) in.tellg();
+    in.seekg (0);
+    std::vector<float> inter (bytes / sizeof (float));
+    in.read (reinterpret_cast<char*> (inter.data()), (std::streamsize) (inter.size() * sizeof (float)));
+    const int numFrames = (int) (inter.size() / 2);
+
+    proc.setPlayConfigDetails (2, 2, kSampleRate, block);
+    proc.prepareToPlay (kSampleRate, block);
+    // --prepare-twice: a second prepare, as some hosts do. Upstream's Degrade level detector gets
+    // negative time constants on an instance's first prepare (cookParams runs before the
+    // detector's prepare sets its sample-rate factor); a second prepare hides that.
+    if (args.containsOption ("--prepare-twice"))
+        proc.prepareToPlay (kSampleRate, block);
+
+    std::unique_ptr<std::ofstream> latLog;
+    if (args.containsOption ("--latency-log"))
+        latLog = std::make_unique<std::ofstream> (args.getValueForOption ("--latency-log").toStdString());
+
+    juce::AudioBuffer<float> buf (2, block);
+    juce::MidiBuffer midi;
+    std::vector<float> outInter (inter.size(), 0.0f);
+    int blockIndex = 0;
+    for (int start = 0; start < numFrames; start += block, ++blockIndex)
+    {
+        const int n = juce::jmin (block, numFrames - start);
+        buf.setSize (2, n, false, false, true);
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            auto* w = buf.getWritePointer (ch);
+            for (int i = 0; i < n; ++i)
+                w[i] = inter[(size_t) (start + i) * 2 + (size_t) ch];
+        }
+        proc.processBlock (buf, midi);
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const auto* r = buf.getReadPointer (ch);
+            for (int i = 0; i < n; ++i)
+                outInter[(size_t) (start + i) * 2 + (size_t) ch] = r[i];
+        }
+        if (latLog)
+            *latLog << blockIndex << " " << proc.getLatencySamples() << "\n";
+    }
+    proc.releaseResources();
+
+    std::ofstream out (outPath.toStdString(), std::ios::binary);
+    out.write (reinterpret_cast<const char*> (outInter.data()), (std::streamsize) (outInter.size() * sizeof (float)));
+    std::cout << "rendered " << numFrames << " frames in blocks of " << block << ", final latency "
+              << proc.getLatencySamples() << " -> " << outPath << std::endl;
+    return out.good() ? 0 : 1;
+}
+} // namespace
+
+int main (int argc, char* argv[])
+{
+    juce::ScopedJuceInitialiser_GUI scopedJuce;
+    juce::ArgumentList args (argc, argv);
+
+    auto proc = std::make_unique<ChowtapeModelAudioProcessor>();
+
+    if (args.containsOption ("--list"))
+        return listCommand (*proc, juce::File (args.getValueForOption ("--list")));
+    if (args.containsOption ("--render"))
+        return renderCommand (*proc, args);
+
+    std::cerr << "usage: RenderHarness --list OUT.json | --render --in IN.f32 --out OUT.f32 [options]" << std::endl;
+    return 1;
+}

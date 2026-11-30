@@ -1,0 +1,8 @@
+# Copied into AnalogTapeModel/Plugin/Source/RenderHarness by build_reference.sh (test build only).
+juce_add_console_app(ChowTapeModel_RenderHarness PRODUCT_NAME "RenderHarness" COMPANY_NAME chowdsp)
+juce_generate_juce_header(ChowTapeModel_RenderHarness)
+target_sources(ChowTapeModel_RenderHarness PRIVATE RenderHarness.cpp)
+target_include_directories(ChowTapeModel_RenderHarness PRIVATE ../)
+target_link_libraries(ChowTapeModel_RenderHarness PUBLIC BinaryData CHOWTapeModel)
+target_link_options(ChowTapeModel_RenderHarness PRIVATE -rdynamic)
+set_target_properties(ChowTapeModel_RenderHarness PROPERTIES CXX_VISIBILITY_PRESET hidden)
