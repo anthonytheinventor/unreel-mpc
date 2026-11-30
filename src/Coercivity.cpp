@@ -45,6 +45,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
 
 namespace {
 
@@ -78,7 +81,7 @@ public:
         using mpc::floatParam;
         addParam(floatParam("outgain", "Output Gain", -30.0f, 30.0f, 0.0f, "dB", 1));
         addParam(floatParam("ingain", "Input Gain", -30.0f, 6.0f, 0.0f, "dB", 1));
-        addParam(floatParam("drywet", "Dry/Wet", 0.0f, 1.0f, 1.0f, "", 2));
+        addParam(floatParam("drywet", "Dry/Wet", 0.0f, 1.0f, 1.0f, "%", 2));
         addParam(boolParam("ifilt_onoff", "Input Filters", false));
         addParam(floatParam("ifilt_low", "Low Cut", 20.0f, 2000.0f, 20.0f, "Hz", 0, 0.321978778f));
         addParam(floatParam("ifilt_high", "High Cut", 2000.0f, 22000.0f, 22000.0f, "Hz", 0, 0.756470799f));
@@ -120,7 +123,7 @@ public:
         addParam(floatParam("chew_freq", "Chew Freq", 0.0f, 1.0f, 0.0f, "", 2));
         addParam(floatParam("chew_var", "Chew Variance", 0.0f, 1.0f, 0.0f, "", 2));
         addParam(boolParam("mid_side", "Mid/Side", false));
-        addParam(floatParam("stereo_balance", "Balance", -1.0f, 1.0f, 0.0f, "", 2));
+        addParam(floatParam("stereo_balance", "Balance", -1.0f, 1.0f, 0.0f, "%", 2));
         addParam(boolParam("stereo_makeup", "Stereo Makeup", true));
         for (const char* const* v : {kVis[0], kVis[1], kVis[2]})
         {
@@ -128,6 +131,12 @@ public:
             p.automatable = false;   // display only: the skin's reels and meters
             addParam(p);
         }
+        // Upstream's presets as programs (tools/presets: converter, rules and the review table).
+        // Program 0 is upstream's Default preset, which upstream loads into every new instance; so
+        // does Coercivity. "Init" (the declared defaults) is last.
+#include "programs.inc"
+        setProgram(0);
+
         // Upstream seeds every random generator from the clock; so does Coercivity, per instance.
         const auto t = (int64_t)std::chrono::steady_clock::now().time_since_epoch().count();
         seedRandoms(t ^ (int64_t)(intptr_t)this);
@@ -216,6 +225,38 @@ public:
     {
         (void)index;
         (void)plainValue;
+    }
+
+    // Value text (decided 2026-11-30): the 0 to 1 knobs read 0.0 to 10.0, matching the skin's
+    // engraved scales; Bass and Treble read -10.0 to +10.0; Dry/Wet and Balance read percent. Only the text
+    // changes: the stored values are upstream's.
+    bool formatValue(int index, float plainValue, std::string& out) override
+    {
+        char buf[32];
+        switch (index) {
+            case kDryWet:
+                std::snprintf(buf, sizeof(buf), "%.0f", (double)(plainValue * 100.0f));
+                break;
+            case kBalance:   // percent, as upstream shows it
+                std::snprintf(buf, sizeof(buf), "%.0f", (double)(plainValue * 100.0f));
+                if (std::strcmp(buf, "-0") == 0) std::snprintf(buf, sizeof(buf), "0");
+                break;
+            case kBass: case kTreble: {
+                const float v = plainValue * 10.0f;
+                std::snprintf(buf, sizeof(buf), v > 0.049f ? "+%.1f" : "%.1f", (double)v);
+                if (buf[0] == '-' && std::fabs(v) < 0.05f) std::snprintf(buf, sizeof(buf), "0.0");
+                break;
+            }
+            case kDrive: case kSat: case kWidth: case kFlutterRate: case kFlutterDepth: case kWowRate:
+            case kWowDepth: case kWowVar: case kWowDrift: case kDegDepth: case kDegAmt: case kDegVar:
+            case kDegEnv: case kChewDepth: case kChewFreq: case kChewVar:
+                std::snprintf(buf, sizeof(buf), "%.1f", (double)(plainValue * 10.0f));
+                break;
+            default:
+                return false;
+        }
+        out = buf;
+        return true;
     }
 
 protected:   // protected so the desktop test tools (tools/test) can look inside

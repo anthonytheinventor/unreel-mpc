@@ -11,11 +11,32 @@
   "shortName": "Coercivity",
   "knobs": [
     {
-      "parameter": 0,
-      "label": "Output"
+      "parameter": 16,
+      "label": "Drive"
+    },
+    {
+      "parameter": 17,
+      "label": "Sat"
+    },
+    {
+      "parameter": 18,
+      "label": "Bias"
     }
   ],
-  "shiftKnobs": [],
+  "shiftKnobs": [
+    {
+      "parameter": 30,
+      "label": "Wow"
+    },
+    {
+      "parameter": 28,
+      "label": "Flutter"
+    },
+    {
+      "parameter": 2,
+      "label": "Mix"
+    }
+  ],
   "file32": "VST/coercivity-arm32.so",
   "file64": "VST/coercivity-arm64.so",
   "description": "Coercivity: a tape machine model for the MPC, ported from CHOW Tape Model (GPL-3.0).",
