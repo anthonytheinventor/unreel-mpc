@@ -18,6 +18,8 @@
 //       --block N     frames per processBlock call (default 64), fixed for the whole render.
 //       --latency-log one line per block: block index, reported latency in samples.
 //       --prepare-twice  call prepareToPlay twice before rendering (see the note at the call).
+//   RenderHarness --os-coeffs
+//       The allpass coefficients of the hysteresis stage's 2x up and down filters, and their latency.
 //
 // Random sources: run with CHOWTAPE_TEST_SEED=<n> so that every juce::Random gets a fixed seed
 // (patched into the test build of JUCE by juce_random_seed.patch). CHOWTAPE_TEST_SEED_TRACE=1
@@ -195,6 +197,33 @@ int renderCommand (ChowtapeModelAudioProcessor& proc, const juce::ArgumentList& 
               << proc.getLatencySamples() << " -> " << outPath << std::endl;
     return out.good() ? 0 : 1;
 }
+
+// The half-band filters of the 2x oversampler the hysteresis uses (chowdsp::VariableOversampling,
+// 2x, MinPhase = juce::dsp::Oversampling with filterHalfBandPolyphaseIIR, maximum quality, no
+// integer latency): JUCE designs one with transition width 0.10 * 0.5 and -90 dB for the way up and
+// 0.12 * 0.5 and -75 dB for the way down. Printed in the order Oversampling2TimesPolyphaseIIR uses
+// them: every direct-path allpass coefficient, then the delayed path's from its second section on.
+void printPolyphase (const char* name, double transitionWidth, double stopbandDb)
+{
+    auto s = juce::dsp::FilterDesign<double>::designIIRLowpassHalfBandPolyphaseAllpassMethod (transitionWidth, stopbandDb);
+    std::vector<double> c;
+    for (int i = 0; i < s.directPath.size(); ++i)
+        c.push_back (s.directPath.getObjectPointer (i)->coefficients[0]);
+    for (int i = 1; i < s.delayedPath.size(); ++i)
+        c.push_back (s.delayedPath.getObjectPointer (i)->coefficients[0]);
+    std::printf ("%s: %d stages, %d direct\n", name, (int) c.size(), (int) s.directPath.size());
+    for (auto v : c)
+        std::printf ("  %.17g\n", v);
+}
+
+int osCoeffsCommand()
+{
+    printPolyphase ("up", 0.10 * 0.5, -90.0);
+    printPolyphase ("down", 0.12 * 0.5, -75.0);
+    juce::dsp::Oversampling<double> os (2, 1, juce::dsp::Oversampling<double>::filterHalfBandPolyphaseIIR, true, false);
+    std::printf ("latency (base-rate samples): %.17g\n", os.getLatencyInSamples());
+    return 0;
+}
 } // namespace
 
 int main (int argc, char* argv[])
@@ -208,6 +237,8 @@ int main (int argc, char* argv[])
         return listCommand (*proc, juce::File (args.getValueForOption ("--list")));
     if (args.containsOption ("--render"))
         return renderCommand (*proc, args);
+    if (args.containsOption ("--os-coeffs"))
+        return osCoeffsCommand();
 
     std::cerr << "usage: RenderHarness --list OUT.json | --render --in IN.f32 --out OUT.f32 [options]" << std::endl;
     return 1;

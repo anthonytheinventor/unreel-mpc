@@ -15,7 +15,8 @@ Code transcribed from the upstream project keeps its copyright notices:
 
 - AnalogTapeModel plugin code: Jatin Chowdhury, GPL-3.0.
 - chowdsp_utils modules: Chowdhury DSP, GPL-3.0.
-- JUCE 6 `juce_dsp` and `juce_core` parts, from the JUCE commit upstream pins: GPL-3.0 and ISC.
+- JUCE 6 `juce_dsp`, `juce_audio_basics` and `juce_core` parts, from the JUCE commit upstream pins:
+  GPL-3.0 and ISC.
 - The Ornstein-Uhlenbeck process used for wow: from ZetaCarinaeModules, GPL-3.0.
 
 The MPC Plugin SDK framework is MIT licensed.

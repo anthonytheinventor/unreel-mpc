@@ -1,0 +1,203 @@
+// hysteresis.h: the Jiles-Atherton tape magnetization model with upstream's RK2, RK4 and NR4 solvers,
+// in single precision with the two channels as two lanes.
+//
+// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Modified from AnalogTapeModel (Plugin/Source/Processors/Hysteresis/HysteresisOps.h,
+// HysteresisProcessing.h and HysteresisProcessing.cpp), copyright (C) Jatin Chowdhury,
+// GPL-3.0, on 2026-11-30 (GPL-3.0 section 5a). Changes:
+//   - float in two lanes instead of double;
+//   - the Langevin function and its derivatives without the cancellation of coth(Q) - 1/Q in float:
+//     a series below |Q| = 0.5, and above it coth from e = exp(-2|Q|), so no tanh and no 1/tanh;
+//   - 1 / f3 as 1 + u + u^2 with u = 1 - f3 (|u| < 0.0033 for every setting, error under 4e-8);
+//   - the ill-condition reset also fires when M falls below -20 (upstream only checks above +20,
+//     so M runs away negative at hot input with Bias near 100 %);
+//   - V1 and STN modes, NR8 and the non-SIMD path are left out.
+#pragma once
+
+#include "simd2.h"
+
+#include <cmath>
+
+namespace co {
+
+// 2^y for y <= 0 (clamped at -120): y = i + f with f in [-0.5, 0.5], 2^f by a degree-6 polynomial
+static inline F2 exp2neg(F2 y)
+{
+    y = vmax2(y, splat(-120.0f));
+    const I2 i = __builtin_convertvector(y - 0.5f, I2);   // truncation; y - 0.5 < 0, so this is round(y)
+    const F2 f = y - __builtin_convertvector(i, F2);
+    constexpr float c1 = 0.69314718056f, c2 = 0.24022650695f, c3 = 0.05550410866f, c4 = 0.00961812911f,
+                    c5 = 0.00133335581f, c6 = 0.00015403530f;
+    const F2 p = 1.0f + f * (c1 + f * (c2 + f * (c3 + f * (c4 + f * (c5 + f * c6)))));
+    return bits(ibits(p) + (i << 23));
+}
+
+// The Langevin function L(Q) = coth Q - 1/Q, its first and (if asked) second derivative.
+template <bool second>
+static inline void langevin(F2 Q, F2& L, F2& Lp, F2& Lpp)
+{
+    constexpr float q0 = 0.5f;
+    const F2 aq = vabs(Q);
+    const I2 s = signbit(Q);
+    const I2 small = aq < q0;
+    // above q0
+    const F2 ab = vmax2(aq, splat(q0));
+    const F2 e = exp2neg(ab * -2.8853900818f);            // exp(-2|Q|)
+    const F2 r1e = rcp(1.0f - e);
+    const F2 coth = (1.0f + e) * r1e;
+    const F2 iq = rcp(ab);
+    const F2 csch2 = 4.0f * e * r1e * r1e;                // coth^2 - 1 = 1 / sinh^2, without the cancellation
+    const F2 Lb = coth - iq;
+    const F2 Lpb = iq * iq - csch2;
+    // below q0: the series (x = |Q| < 0.5)
+    const F2 x2 = aq * aq;
+    const F2 Ls = aq * (1.0f / 3.0f + x2 * (-1.0f / 45.0f + x2 * (2.0f / 945.0f + x2 * (-1.0f / 4725.0f + x2 * (2.0f / 93555.0f)))));
+    const F2 Lps = 1.0f / 3.0f + x2 * (-1.0f / 15.0f + x2 * (2.0f / 189.0f + x2 * (-1.0f / 675.0f + x2 * (2.0f / 10395.0f))));
+    L = withsign(sel(small, Ls, Lb), s);
+    Lp = sel(small, Lps, Lpb);
+    if (second) {
+        const F2 Lppb = 2.0f * coth * csch2 - 2.0f * iq * iq * iq;
+        const F2 Lpps = aq * (-2.0f / 15.0f + x2 * (8.0f / 189.0f + x2 * (-6.0f / 675.0f + x2 * (16.0f / 10395.0f + x2 * (-152020.0f / 638512875.0f)))));
+        Lpp = withsign(sel(small, Lpps, Lppb), s);
+    }
+}
+
+struct HystParams {
+    F2 M_s, inv_a, k, nc, M_s_oa_tc, M_s_oa_tc_talpha, M_s_oa_talpha, M_s_oaSq_tc_talpha, M_s_oaSq_tc_talphaSq;
+};
+
+constexpr float kHystAlpha = 1.6e-3f;
+
+struct HystTemps { F2 M_diff, L_prime, Lpp, kap1, oneOverF1Denom, oneOverF3; };
+
+template <bool prime>
+static inline F2 hysteresisFunc(F2 M, F2 H, F2 H_d, const HystParams& p, HystTemps& t)
+{
+    const F2 Q = (H + M * kHystAlpha) * p.inv_a;
+    F2 L, Lp, Lpp;
+    langevin<prime>(Q, L, Lp, Lpp);
+    t.M_diff = L * p.M_s - M;
+    const F2 delta = sel(H_d >= 0.0f, splat(1.0f), splat(-1.0f));
+    // sign(delta) == sign(M_diff): delta is never 0, so the same as delta * M_diff > 0
+    t.kap1 = sel(delta * t.M_diff > 0.0f, p.nc, splat(0.0f));
+    const F2 f1Denom = p.nc * delta * p.k - kHystAlpha * t.M_diff;
+    t.oneOverF1Denom = rcp(f1Denom);
+    const F2 f1 = t.kap1 * t.M_diff * t.oneOverF1Denom;
+    const F2 f2 = Lp * p.M_s_oa_tc;
+    const F2 u = Lp * p.M_s_oa_tc_talpha;                 // 1 - f3
+    t.oneOverF3 = 1.0f + u * (1.0f + u);
+    t.L_prime = Lp;
+    if (prime) t.Lpp = Lpp;
+    return H_d * (f1 + f2) * t.oneOverF3;
+}
+
+static inline F2 hysteresisFuncPrime(F2 H_d, F2 dMdt, const HystParams& p, const HystTemps& t)
+{
+    const F2 M_diff2 = t.L_prime * p.M_s_oa_talpha - 1.0f;
+    F2 f1_p = M_diff2 * t.oneOverF1Denom;
+    f1_p += t.M_diff * kHystAlpha * M_diff2 * (t.oneOverF1Denom * t.oneOverF1Denom);
+    f1_p *= t.kap1;
+    const F2 f2_p = t.Lpp * p.M_s_oaSq_tc_talpha;
+    const F2 f3_p = t.Lpp * (-p.M_s_oaSq_tc_talphaSq);
+    return (H_d * (f1_p + f2_p) - dMdt * f3_p) * t.oneOverF3;
+}
+
+// Upstream's mode list starts RK2, RK4, NR4 (NR8, STN and V1 follow there; the port stops at NR4).
+enum Solver { kRK2 = 0, kRK4 = 1, kNR4 = 2 };
+
+struct Hysteresis {
+    float T = 1.0f / 88200.0f, Talpha = T / 1.9f, dScale = 1.75f * 88200.0f;
+    static constexpr float upperLim = 20.0f;
+    F2 M_n1 = splat(0), H_n1 = splat(0), H_d_n1 = splat(0);
+    HystParams p;
+    int resets = 0;   // lane resets since the last reset() (both channels counted), for the tests
+
+    void reset() { M_n1 = H_n1 = H_d_n1 = splat(0.0f); resets = 0; }
+
+    // sr: the oversampled rate the solver runs at
+    void setSampleRate(double sr)
+    {
+        T = (float)(1.0 / sr);
+        Talpha = (float)(1.0 / sr / 1.9);
+        dScale = (float)(1.75 * sr);   // (1 + 0.75) / T in upstream's derivative
+    }
+
+    // HysteresisProcessing::cook in double, then rounded to float. width here is 1 - the Bias knob,
+    // as HysteresisProcessor passes it.
+    void cook(double drive, double width, double sat)
+    {
+        const double M_s = 0.5 + 1.5 * (1.0 - sat);
+        const double a = M_s / (0.01 + 6.0 * drive);
+        const double c = std::sqrt(1.0f - width) - 0.01;
+        const double alpha = 1.6e-3, k = 0.47875;
+        const double M_s_oa = M_s / a, M_s_oa_tc = c * M_s_oa, M_s_oa_tc_talpha = alpha * M_s_oa_tc;
+        const double M_s_oaSq_tc_talpha = M_s_oa_tc_talpha / a;
+        p.M_s = splat((float)M_s);
+        p.inv_a = splat((float)(1.0 / a));
+        p.k = splat((float)k);
+        p.nc = splat((float)(1.0 - c));
+        p.M_s_oa_tc = splat((float)M_s_oa_tc);
+        p.M_s_oa_tc_talpha = splat((float)M_s_oa_tc_talpha);
+        p.M_s_oa_talpha = splat((float)(alpha * M_s_oa));
+        p.M_s_oaSq_tc_talpha = splat((float)M_s_oaSq_tc_talpha);
+        p.M_s_oaSq_tc_talphaSq = splat((float)(alpha * M_s_oaSq_tc_talpha));
+    }
+
+    inline F2 RK2Solver(F2 H, F2 H_d)
+    {
+        HystTemps t;
+        const F2 k1 = hysteresisFunc<false>(M_n1, H_n1, H_d_n1, p, t) * T;
+        const F2 k2 = hysteresisFunc<false>(M_n1 + k1 * 0.5f, (H + H_n1) * 0.5f, (H_d + H_d_n1) * 0.5f, p, t) * T;
+        return M_n1 + k2;
+    }
+
+    inline F2 RK4Solver(F2 H, F2 H_d)
+    {
+        HystTemps t;
+        const F2 H_1_2 = (H + H_n1) * 0.5f;
+        const F2 H_d_1_2 = (H_d + H_d_n1) * 0.5f;
+        const F2 k1 = hysteresisFunc<false>(M_n1, H_n1, H_d_n1, p, t) * T;
+        const F2 k2 = hysteresisFunc<false>(M_n1 + k1 * 0.5f, H_1_2, H_d_1_2, p, t) * T;
+        const F2 k3 = hysteresisFunc<false>(M_n1 + k2 * 0.5f, H_1_2, H_d_1_2, p, t) * T;
+        const F2 k4 = hysteresisFunc<false>(M_n1 + k3, H, H_d, p, t) * T;
+        return M_n1 + k1 * (1.0f / 6.0f) + k2 * (1.0f / 3.0f) + k3 * (1.0f / 3.0f) + k4 * (1.0f / 6.0f);
+    }
+
+    template <int nIterations>
+    inline F2 NRSolver(F2 H, F2 H_d)
+    {
+        HystTemps t;
+        F2 M = M_n1;
+        const F2 last_dMdt = hysteresisFunc<false>(M_n1, H_n1, H_d_n1, p, t);
+        for (int n = 0; n < nIterations; ++n) {
+            const F2 dMdt = hysteresisFunc<true>(M, H, H_d, p, t);
+            const F2 dMdtPrime = hysteresisFuncPrime(H_d, dMdt, p, t);
+            const F2 deltaNR = (M - M_n1 - Talpha * (dMdt + last_dMdt)) * rcp(1.0f - Talpha * dMdtPrime);
+            M -= deltaNR;
+        }
+        return M;
+    }
+
+    template <Solver solver>
+    inline F2 process(F2 H)
+    {
+        F2 H_d = dScale * (H - H_n1) - 0.75f * H_d_n1;
+        F2 M;
+        switch (solver) {
+            case kRK2: M = RK2Solver(H, H_d); break;
+            case kRK4: M = RK4Solver(H, H_d); break;
+            case kNR4: M = NRSolver<4>(H, H_d); break;
+        }
+        // Ill condition, per lane: NaN, above +20 (upstream) or below -20 (added here)
+        const I2 ill = (M != M) | (M > upperLim) | (M < -upperLim);
+        resets -= ill[0] + ill[1];
+        M = sel(ill, splat(0.0f), M);
+        H_d = sel(ill, splat(0.0f), H_d);
+        M_n1 = M;
+        H_n1 = H;
+        H_d_n1 = H_d;
+        return M;
+    }
+};
+
+} // namespace co

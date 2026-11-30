@@ -1,0 +1,39 @@
+# Tests against upstream
+
+These tools render audio through Coercivity's own code on a desktop and compare it with the reference
+renders made by `tools/reference` from upstream's processor. Nothing here ships in the plugin.
+
+| File | What it does |
+|---|---|
+| `render_port.cpp` | Renders a raw stereo float32 file through the plugin class (no VST host), with parameters set by id, a chosen block size, and `--upstream-startup` to imitate the 50 ms gain ramps upstream's mid/side stage applies at the start |
+| `compare_stage.py` | Renders the reference cases whose names start with the given prefixes and prints the error against upstream; with `--harness` it also measures upstream's own floor and passes a case within 3 dB of it |
+
+## Build
+
+On Linux or WSL, from the plugin folder:
+
+```
+g++ -std=c++17 -O2 -I ../../framework -I src tools/test/render_port.cpp -o render_port
+```
+
+For the 32-bit MPC code path (NEON), the same source builds with
+`zig c++ -O2 -std=c++17 -target arm-linux-musleabihf -mcpu=cortex_a17 -static ...` and runs under
+`qemu-arm`.
+
+## The floor
+
+The tape model is sensitive to the last bit of its input. Upstream, given its own input changed by one
+part in 2^23, moves by about -73 dB: a slow drift below about 60 Hz, shaped by the 35 Hz DC blocker,
+that both upstream and the port produce at the same level but along a different path. A port cannot
+match upstream closer than upstream matches itself, so `compare_stage.py --harness` measures that floor
+for each case and compares the port with it.
+
+## Results (2026-11-30, tape stage)
+
+- `hyst_` cases (RK2, RK4, NR4, default and hot settings, six signals): every case within 3 dB of
+  upstream's floor, after the first 0.1 s; the 1 kHz component and its harmonics agree to about
+  -135 dB. The arm32 NEON build under qemu gives the same figures.
+- The output is bit-identical with process() blocks of 32, 37, 64, 100 and 512 frames.
+- Runaway at hot input (drums at +13 dBFS peaks, RK2, Bias 100 %): upstream stays near +40 dBFS for
+  the rest of the render; Coercivity resets the solver 30 times, with spikes up to +24 dBFS, and
+  recovers each time. In the hot `hyst_` cases no reset fires.

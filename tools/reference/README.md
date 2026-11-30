@@ -8,7 +8,7 @@ cases. Nothing here ships in the plugin.
 |---|---|
 | `build_reference.sh <work dir>` | Clones upstream at 604372e with its submodules, applies `apply_patches.py`, builds `ChowTapeModel_RenderHarness` (Linux, CMake, Ninja) and prints its path |
 | `apply_patches.py` | Reference-build-only patches: fixed `juce::Random` seeds when `CHOWTAPE_TEST_SEED` is set, the update check compiled out, the harness added to the build |
-| `RenderHarness.cpp`, `CMakeLists.txt` | The harness: `--list` (parameters, programs, latency) and `--render` (raw stereo float32 in and out, fixed block size) |
+| `RenderHarness.cpp`, `CMakeLists.txt` | The harness: `--list` (parameters, programs, latency), `--render` (raw stereo float32 in and out, fixed block size) and `--os-coeffs` (the hysteresis stage's 2x filter coefficients, which `src/oversampler2x.h` uses) |
 | `gen_signals.py <dir>` | The test signals (sines, a sweep, noise, drum bursts, an impulse, a burst then silence) |
 | `render_reference.py <harness> <signals> <out>` | The reference set: upstream's 94 programs, parameter defaults, each stage alone, the dry path, gains, mid/side, a half-wet case; writes `manifest.json` and a latency log per render |
 
