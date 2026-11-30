@@ -19,4 +19,8 @@ Code transcribed from the upstream project keeps its copyright notices:
   GPL-3.0 and ISC.
 - The Ornstein-Uhlenbeck process used for wow: from ZetaCarinaeModules, GPL-3.0.
 
+The skin's lettering is drawn with D-DIN (Datto Inc., SIL Open Font License 1.1; `tools/fonts/`).
+The built-in programs are upstream's presets, by Jatin Chowdhury and the preset pack authors (AEIOU,
+Carter, CoolWAV, RK, Sink).
+
 The MPC Plugin SDK framework is MIT licensed.

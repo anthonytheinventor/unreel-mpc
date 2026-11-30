@@ -112,6 +112,8 @@ for c in manifest["cases"]:
         if port_sets:
             cmd.append(f"--set={port_sets}")
         cmd.append(f"--seed={manifest['seed']}")
+        if c["base"].get("defaults"):
+            cmd.append("--defaults")
         cmd += args.port_arg
         subprocess.run(cmd, check=True, env=env)
         # the last 64 frames are left out: --align shifts the port's render by its padding

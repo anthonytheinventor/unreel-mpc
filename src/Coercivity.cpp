@@ -42,11 +42,15 @@
 #include "wow_flutter.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <condition_variable>
 #include <cstring>
+#include <mutex>
+#include <thread>
 #include <string>
 
 namespace {
@@ -136,11 +140,15 @@ public:
         // does Coercivity. "Init" (the declared defaults) is last.
 #include "programs.inc"
         setProgram(0);
+        stateLoadPending_.store(false);   // nothing has run yet, so the program needs no reset
 
         // Upstream seeds every random generator from the clock; so does Coercivity, per instance.
         const auto t = (int64_t)std::chrono::steady_clock::now().time_since_epoch().count();
         seedRandoms(t ^ (int64_t)(intptr_t)this);
+        startNotifier();
     }
+
+    ~Coercivity() override { stopNotifier(); }
 
     // The random generators, numbered as upstream creates its juce::Random objects (see
     // tools/reference/README.md): with seedRandoms(S) before the first prepare, each gets S * 1000 + n,
@@ -194,6 +202,12 @@ public:
         const int numFrames = ctx.numFrames;
         const int numOut = ctx.numOutputs;
         if (numOut < 1 || numFrames <= 0) return;
+
+        // The meter thread may talk to the host once a block has run since the last resume. started_
+        // first, suspended_ after: a suspend that comes in between is seen here, a later one clears
+        // started_ itself.
+        started_.store(true);
+        if (suspended_.load()) started_.store(false);
 
         float* left = ctx.outputs[0];
         float* right = numOut > 1 ? ctx.outputs[1] : nullptr;
@@ -342,6 +356,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
 
     void endControlBlock()
     {
+        updateMeters();
         comp_.endBlock();
         tape_.endBlock();
         wow_.endBlock();
@@ -355,6 +370,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         for (int i = 0; i < n; ++i) dry[i] = x[i];
 
         inGain_.process(x, n, ctrlPos_);
+        for (int i = 0; i < n; ++i) blockSqIn_ += x[i][0] * x[i][0] + x[i][1] * x[i][1];
         inputFilters_.process(x, n, ctrlPos_);
         midSide_.processInput(x, n);
         tone_.in.process(x, n);
@@ -402,6 +418,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
                 if (!(std::fabs(x[i][c]) < 100.0f)) bad = true;
         if (bad)
             for (int i = 0; i < n; ++i) x[i] = co::splat(0.0f);
+        for (int i = 0; i < n; ++i) blockSqOut_ += x[i][0] * x[i][0] + x[i][1] * x[i][1];
     }
 
     // GainProcessor: a ramp across one block whenever the gain changes
@@ -449,6 +466,137 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     bool padFade_ = false;
     float dryWet_ = 1.0f, lastDryWet_ = 1.0f, dryWetStart_ = 1.0f, dryWetInc_ = 0.0f;
     bool dryWetRamp_ = false;
+
+    // ----- the skin's reels and meters ---------------------------------------------------------
+    // The audio thread keeps a reel position and two level envelopes (cheap, once per control
+    // block); a helper thread turns them into the three display parameters every 50 ms and asks
+    // the MPC to draw them. The pattern is VHS Vibes': the helper never calls the host while the
+    // host has the plugin suspended or is closing it, and it never runs inside process().
+    static constexpr int kReelFrames = 30;     // one spoke-to-spoke step (120 degrees) of the reels
+    static constexpr int kMeterFrames = 47;    // the VU needle from -20 to +3 VU in half steps
+    static constexpr float kZeroVuDbfs = -12.0f;
+    static constexpr float kStepsPerSecondAt15 = 1.5f;   // spoke steps per second at 15 ips
+    static constexpr float kMeterTau = 0.1f;             // seconds, on the mean square
+
+    void startNotifier()
+    {
+        try { notifier_ = std::thread(&Coercivity::notifierMain, this); }
+        catch (...) { mpc::log("Coercivity: could not start the meter thread; the reels and meters stand still"); }
+    }
+
+    void stopNotifier()
+    {
+        goQuiet();
+        {
+            std::lock_guard<std::mutex> lock(quitMutex_);
+            quit_.store(true);
+        }
+        quitCv_.notify_all();
+        if (notifier_.joinable()) notifier_.join();
+    }
+
+public:
+    // The host suspended or resumed the plugin (from the entry point's dispatcher). Any thread.
+    void goQuiet() { suspended_.store(true); started_.store(false); }
+    void resume() { suspended_.store(false); }
+    // The host wrote a parameter (from the entry point's setParameter): the helper then asks for a
+    // redraw instead of sending parameter changes for a few looks, so it does not compete with a
+    // knob being turned.
+    void hostWrote() { knobMoved_.store(true, std::memory_order_relaxed); }
+
+protected:
+    // Audio thread, once per control block
+    void updateMeters()
+    {
+        const float dt = (float)co::kControlBlock / (float)sampleRate_;
+        reelPos_ += kStepsPerSecondAt15 * (get(kSpeed) / 15.0f) * dt;
+        reelPos_ -= std::floor(reelPos_);
+        const float a = 1.0f - std::exp(-dt / kMeterTau);
+        const float inv = 1.0f / (2.0f * (float)co::kControlBlock);
+        msIn_ += a * (blockSqIn_ * inv - msIn_);
+        msOut_ += a * (blockSqOut_ * inv - msOut_);
+        blockSqIn_ = blockSqOut_ = 0.0f;
+        visReel_.store(reelPos_, std::memory_order_relaxed);
+        visIn_.store(msIn_, std::memory_order_relaxed);
+        visOut_.store(msOut_, std::memory_order_relaxed);
+    }
+
+    static int meterFrame(float meanSquare)
+    {
+        // RMS of a sine reads 3 dB under its peak; the meter shows the sine's level, as a VU does
+        const float db = 10.0f * std::log10(std::max(meanSquare, 1.0e-12f)) + 3.0103f;
+        const float vu = db - kZeroVuDbfs;
+        return std::min(std::max((int)std::lround((vu + 20.0f) * 2.0f), 0), kMeterFrames - 1);
+    }
+
+    void notifierMain()
+    {
+        auto speaking = [this] { return started_.load() && !suspended_.load(); };
+        int knobLooks = 0;
+        bool unshown = false;
+        for (;;) {
+            {
+                std::unique_lock<std::mutex> lock(quitMutex_);
+                if (quitCv_.wait_for(lock, std::chrono::milliseconds(50), [this] { return quit_.load(); })) break;
+            }
+            if (!speaking()) continue;
+            if (knobMoved_.exchange(false, std::memory_order_relaxed)) knobLooks = 4;
+            else if (knobLooks > 0) --knobLooks;
+            const int reel = std::min((int)(visReel_.load(std::memory_order_relaxed) * (float)kReelFrames), kReelFrames - 1);
+            const int frames[3] = {reel, meterFrame(visIn_.load(std::memory_order_relaxed)),
+                                   meterFrame(visOut_.load(std::memory_order_relaxed))};
+            const int counts[3] = {kReelFrames, kMeterFrames, kMeterFrames};
+            for (int k = 0; k < 3; ++k) {
+                const float norm = (float)frames[k] / (float)(counts[k] - 1);
+                // compared with the value held, so a program or a state that wrote these is redrawn
+                if (getNormalised(kVisReel + k) == norm) continue;
+                setNormalised(kVisReel + k, norm);
+                if (unshown || knobLooks > 0 || !speaking()) unshown = true;
+                else notifyHostParameterChanged(kVisReel + k);
+            }
+            if (unshown && speaking()) {
+                unshown = false;
+                requestDisplayUpdate();
+            }
+        }
+    }
+
+    float reelPos_ = 0.0f, msIn_ = 0.0f, msOut_ = 0.0f, blockSqIn_ = 0.0f, blockSqOut_ = 0.0f;
+    std::atomic<float> visReel_{0.0f}, visIn_{0.0f}, visOut_{0.0f};
+    std::atomic<bool> started_{false}, suspended_{false}, quit_{false}, knobMoved_{false};
+    std::mutex quitMutex_;
+    std::condition_variable quitCv_;
+    std::thread notifier_;
 };
 
-MPC_PLUGIN_ENTRY(Coercivity)
+// The framework's dispatcher and setParameter, with two additions for the meter thread: it falls
+// quiet when the host suspends the plugin, and it hears when the host writes a parameter.
+static VstIntPtr coercivityDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntPtr value, void* ptr, float opt)
+{
+    Coercivity* p = static_cast<Coercivity*>(static_cast<mpc::Plugin*>(e->object));
+    if (p != nullptr && opcode == effMainsChanged) {
+        if (value != 0) p->resume();
+        else p->goQuiet();
+    }
+    return mpc::detail::dispatcher(e, opcode, index, value, ptr, opt);
+}
+
+static void coercivitySetParameter(AEffect* e, VstInt32 index, float value)
+{
+    Coercivity* p = static_cast<Coercivity*>(static_cast<mpc::Plugin*>(e->object));
+    if (p != nullptr) p->hostWrote();
+    mpc::detail::setParameter(e, index, value);
+}
+
+// The framework's MPC_PLUGIN_ENTRY with the dispatcher and setParameter above. Keep it last.
+extern "C" MPC_EXPORT AEffect* VSTPluginMain(audioMasterCallback host)
+{
+    if (host != nullptr && host(nullptr, audioMasterVersion, 0, 0, nullptr, 0.0f) == 0) return nullptr;   // VST1-only host
+    AEffect* e = mpc::detail::createEffect(new Coercivity(), host);
+    if (e != nullptr) {
+        e->dispatcher = &coercivityDispatcher;
+        e->setParameter = &coercivitySetParameter;
+    }
+    return e;
+}
+

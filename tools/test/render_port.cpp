@@ -6,7 +6,7 @@
 // Build (Linux or WSL, from the plugin folder):
 //   g++ -std=c++17 -O2 -I ../../framework -I src tools/test/render_port.cpp -o render_port
 // Use:
-//   render_port --in=IN.f32 --out=OUT.f32 [--block=64] [--seed=S] [--set=id=v,id=v] [--resets] [--align] [--upstream-startup]
+//   render_port --in=IN.f32 --out=OUT.f32 [--block=64] [--seed=S] [--defaults] [--set=id=v,id=v] [--resets] [--align] [--upstream-startup]
 //   IN / OUT: interleaved stereo float32 at 44.1 kHz, no header. --set takes plain values (upstream's
 //   units; the choice index for Mode), applied to the declared defaults. --block is the frames per
 //   process() call. --seed=S seeds the random generators as the reference renders do (S * 1000 + n).
@@ -65,7 +65,7 @@ int main(int argc, char** argv)
     std::string in, out, sets;
     int block = 64;
     long long seed = -1;
-    bool showResets = false, upstreamStartup = false, align = false;
+    bool showResets = false, upstreamStartup = false, align = false, defaults = false;
     for (int i = 1; i < argc; ++i) {
         std::string v;
         if (opt(argv[i], "--in", v)) in = v;
@@ -76,6 +76,7 @@ int main(int argc, char** argv)
         else if (std::strcmp(argv[i], "--resets") == 0) showResets = true;
         else if (std::strcmp(argv[i], "--upstream-startup") == 0) upstreamStartup = true;
         else if (std::strcmp(argv[i], "--align") == 0) align = true;
+        else if (std::strcmp(argv[i], "--defaults") == 0) defaults = true;
         else { std::fprintf(stderr, "unknown option %s\n", argv[i]); return 1; }
     }
     if (in.empty() || out.empty() || block < 1) {
@@ -84,6 +85,8 @@ int main(int argc, char** argv)
     }
 
     PortRenderer p;
+    if (defaults)   // every parameter at its declared default (a new instance has program 0 instead)
+        for (int i = 0; i < p.numParams(); ++i) p.set(i, p.param(i).def);
     size_t start = 0;
     while (start < sets.size()) {
         size_t end = sets.find(',', start);
