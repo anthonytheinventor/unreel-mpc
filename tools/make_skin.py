@@ -18,6 +18,11 @@ meters, the name badge); a graphite console panel below carries every control (p
 with engraved scales, lamp keys, engraved block titles). Page 1 shows the whole machine; the
 other pages zoom the deck plate onto the part their controls belong to.
 
+Everything is drawn to read as photographed hardware: one key light from the upper left, parts
+modeled as height maps and shaded from it (see shade and relief), each part's shadow thrown down
+and to the right, and seeded procedural textures (brushed aluminum, powder coat, turned metal).
+No picture comes from outside this script.
+
 The MPC draws live text only in Titillium Web, Roboto or Nexa, so the engraved lettering (block
 titles, knob captions, scale numerals, the badge) is baked into the pictures in D-DIN (Datto,
 SIL Open Font License 1.1; the font files and the license are in tools/fonts/). Value read-outs
@@ -300,89 +305,228 @@ def rmask_px(size, r):
     return m
 
 
+# ---------------------------------------------------------------- light, relief and shadows
+# One key light for every picture: from the upper left, a little toward the viewer. Parts are
+# modeled as height maps and shaded from it, so bevels, rims and recesses all agree, and every
+# part throws its shadow down and to the right.
+_l = np.array((-0.46, -0.62, 0.64))
+LIGHT = _l / np.linalg.norm(_l)
+_hv = LIGHT + np.array((0.0, 0.0, 1.0))
+HALF = _hv / np.linalg.norm(_hv)
+LIGHT_XY = LIGHT[:2] / np.linalg.norm(LIGHT[:2])
+_f = np.array((0.55, 0.62, 0.56))
+FILL = _f / np.linalg.norm(_f)
+
+
+def _box(a, r, axis):
+    pad = [(0, 0)] * a.ndim
+    pad[axis] = (r + 1, r)
+    c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis)
+    n = a.shape[axis]
+    return (np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), axis=axis) - np.take(c, np.arange(n), axis=axis)) / (2 * r + 1)
+
+
+def gblur(a, sigma):
+    """A Gaussian blur of a float array (three box passes each way)."""
+    if sigma < 0.7:
+        return a
+    r = max(1, int(round(sigma - 0.5)))
+    for axis in (0, 1):
+        for _ in range(3):
+            a = _box(a, r, axis)
+    return a
+
+
+def as_arr(mask):
+    return np.asarray(mask, dtype=np.float64) / 255.0
+
+
+def rgba(rgb, alpha):
+    """Float arrays (rgb 0..255, alpha 0..1) to an RGBA picture."""
+    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0, 1) * 255.0]).astype(np.uint8), "RGBA")
+
+
+def shade(h, amb=0.42, gloss=0.0, shin=24.0, fill=0.0):
+    """Lights a height map (heights in pixels). Returns (diffuse factor, 1.0 on a level surface;
+    specular amount to add, 0.0 on a level surface). fill: the strength of the room's light coming
+    back from the lower right, which keeps the side away from the key light from going black."""
+    gy, gx = np.gradient(h)
+    nz = 1.0 / np.sqrt(1.0 + gx * gx + gy * gy)
+    nx, ny = -gx * nz, -gy * nz
+    dif = amb + (1.0 - amb) * np.clip(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], 0.0, None) / LIGHT[2]
+    if fill:
+        dif = dif + fill * np.clip(nx * FILL[0] + ny * FILL[1] + nz * FILL[2] - FILL[2], 0.0, None)
+    if not gloss:
+        return dif, 0.0
+    spec = np.clip(nx * HALF[0] + ny * HALF[1] + nz * HALF[2], 0.0, 1.0) ** shin - HALF[2] ** shin
+    return dif, gloss * spec
+
+
+def relief(mask, width, depth=None, convex=False):
+    """A height map from a mask (float, 0..1): level inside, falling to 0 at the edge over about
+    `width` pixels. convex rounds the edge over instead of chamfering it."""
+    t = np.clip(2.0 * gblur(mask, max(0.75, width * 0.5)) - 1.0, 0.0, 1.0)
+    if convex:
+        t = 1.0 - (1.0 - t) ** 2
+    return t * (width if depth is None else depth)
+
+
+def cast(img, mask, dx, dy, blur, opacity):
+    """The soft shadow of `mask` (an L picture the size of img), thrown dx, dy."""
+    sh = Image.new("L", img.size, 0)
+    sh.paste(mask, (int(round(dx)), int(round(dy))))
+    sh = sh.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: int(v * opacity))
+    img.paste((0, 0, 0, 255), (0, 0), sh)
+
+
+def mottle(rng, hs, ws, cell):
+    """Slow, cloudy variation: coarse noise scaled up smoothly."""
+    small = rng.normal(0, 1, (max(2, hs // cell + 2), max(2, ws // cell + 2))).astype(np.float32)
+    return np.asarray(Image.fromarray(small).resize((ws, hs), Image.BICUBIC), dtype=np.float64)
+
+
 # ---------------------------------------------------------------- textures
-def brushed(w, h, base, amount=10.0, seed=1):
-    """Horizontally brushed metal, w x h final pixels."""
+def brushed(w, h, base, amount=10.0, seed=1, sheen=1.0):
+    """Horizontally brushed metal, w x h final pixels: scratches of several lengths, and the broad
+    upright bands of light a brushed surface shows (it scatters light across the grain)."""
     rng = np.random.default_rng(seed)
     ws, hs = sc(w), sc(h)
-    n = rng.normal(0, 1, (hs, ws + 400))
-    c = np.cumsum(n, axis=1)
-    streak = (c[:, 400:] - c[:, :-400]) / 20.0
-    fine = rng.normal(0, 1, (hs, 1)) * 0.6
+    lum = np.zeros((hs, ws))
+    for length, gain in ((36, 0.55), (240, 1.0), (1000, 0.8)):
+        c = np.cumsum(rng.normal(0, 1, (hs, ws + length)), axis=1)
+        lum += (c[:, length:] - c[:, :-length]) / math.sqrt(length) * gain
+    lum += rng.normal(0, 1, (hs, 1)) * 0.8
+    x = np.linspace(0, 1, ws)[None, :]
     y = np.linspace(0, 1, hs)[:, None]
-    shade = 12.0 * (0.5 - y) + 6.0 * np.sin(y * 3.0 + 0.4)
-    lum = (streak + fine) * amount / 2.0 + shade
+    band = np.exp(-((x - 0.24) / 0.20) ** 2) + 0.45 * np.exp(-((x - 0.79) / 0.13) ** 2)
+    light = sheen * (19.0 * band - 9.0 + 8.0 * (0.5 - y)) + mottle(rng, hs, ws, 90) * 1.6
+    lum = lum * amount * 0.36 * (0.8 + 0.5 * sheen * band) + light
     a = np.clip(np.array(base, float)[None, None, :] + lum[:, :, None], 0, 255).astype(np.uint8)
     return Image.fromarray(a, "RGB")
 
 
-def painted(w, h, base, seed=2):
+def painted(w, h, base, seed=2, grain=1.0, falloff=0.11):
+    """A powder-coated surface: fine orange-peel grain lit by the key light, brighter toward it."""
     rng = np.random.default_rng(seed)
     ws, hs = sc(w), sc(h)
+    dif, spec = shade(gblur(rng.normal(0, 1, (hs, ws)), 1.0) * 0.42 * grain, amb=0.5, gloss=0.06, shin=8.0)
+    x = np.linspace(0, 1, ws)[None, :]
     y = np.linspace(0, 1, hs)[:, None]
-    lum = rng.normal(0, 1.6, (hs, ws)) + 7.0 * (0.45 - y)
-    a = np.clip(np.array(base, float)[None, None, :] + lum[:, :, None], 0, 255).astype(np.uint8)
-    return Image.fromarray(a, "RGB").filter(ImageFilter.GaussianBlur(0.6))
+    fall = 1.0 + 2.0 * falloff * (0.5 - (0.55 * x + 0.45 * y))
+    lum = (dif * fall)[:, :, None] * np.array(base, float)[None, None, :] + (255.0 * spec + mottle(rng, hs, ws, 70) * 1.1)[:, :, None]
+    return Image.fromarray(np.clip(lum, 0, 255).astype(np.uint8), "RGB")
 
 
-def plate_onto(img, box, tex, r=8):
+def plate_onto(img, box, tex, r=8, bevel=2.5, gloss=0.4):
+    """Mounts a plate: its shadow on the ground, and a chamfered edge that catches the light."""
     x0, y0, x1, y1 = box
-    m = rmask_px((sc(x1 - x0), sc(y1 - y0)), sc(r))
-    sh = Image.new("L", img.size, 0)
-    sh.paste(m.point(lambda v: int(v * 0.6)), (sc(x0 + 1), sc(y0 + 4)))
-    sh = sh.filter(ImageFilter.GaussianBlur(sc(5)))
-    img.paste((0, 0, 0, 255), (0, 0), sh)
-    img.paste(tex.convert("RGBA").crop((0, 0, sc(x1 - x0), sc(y1 - y0))), (sc(x0), sc(y0)), m)
-    with blend(img) as d:
-        d.rounded_rectangle((sc(x0) + S, sc(y0) + S, sc(x1) - 1, sc(y1) - 1), sc(r), outline=(0, 0, 0, 70), width=S)
-    with blend(img) as d:
-        d.rounded_rectangle((sc(x0), sc(y0), sc(x1) - 1, sc(y1) - 1), sc(r), outline=(255, 255, 255, 50), width=S)
+    size = (sc(x1 - x0), sc(y1 - y0))
+    m = rmask_px(size, sc(r))
+    full = Image.new("L", img.size, 0)
+    full.paste(m, (sc(x0), sc(y0)))
+    cast(img, full, sc(2), sc(4), sc(5), 0.75)
+    dif, spec = shade(relief(as_arr(m), sc(bevel), depth=sc(bevel) * 0.8), amb=0.35, gloss=gloss, shin=12.0)
+    a = np.asarray(tex.crop((0, 0) + size), dtype=np.float64) * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    img.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB"), (sc(x0), sc(y0)), m)
 
 
-def screw(d, x, y, r=5.0, k=1.0):
-    r *= k
-    d.ellipse((sc(x - r), sc(y - r), sc(x + r), sc(y + r)), fill=(124, 126, 129, 255), outline=(60, 61, 64, 255), width=max(1, S // 2))
-    d.ellipse((sc(x - r * .7), sc(y - r * .8), sc(x + r * .5), sc(y + r * .3)), fill=(172, 174, 177, 255))
+_screws = {}
+
+
+def screw_img(r, a):
+    """A slotted pan-head screw of radius r (drawing px), slot at angle a, in its countersink."""
+    key = (round(r, 2), round(a, 3))
+    if key not in _screws:
+        n = int(r * 2.8) + 6
+        yy, xx = np.mgrid[0:n, 0:n]
+        dx, dy = xx - n / 2 + 0.5, yy - n / 2 + 0.5
+        rr = np.hypot(dx, dy)
+        head = np.clip(r - rr + 0.5, 0, 1)
+        rs = 1.9 * r
+        z = np.sqrt(np.clip(rs * rs - rr * rr, 0, None)) - math.sqrt(rs * rs - r * r)
+        across = np.abs(-dx * math.sin(a) + dy * math.cos(a))
+        slot = np.clip((0.19 * r - across) / max(0.6, 0.08 * r), 0, 1)
+        dif, spec = shade(np.clip(z, 0, None) - 0.45 * r * slot, amb=0.32, gloss=0.85, shin=16.0)
+        rgb = np.array((176, 178, 180), float)[None, None, :] * (dif * (1.0 - 0.62 * slot))[:, :, None] + (255.0 * spec)[:, :, None]
+        sink = np.clip(1.0 - (rr - r) / (0.42 * r), 0, 1) * 0.6          # the dark countersink around the head
+        _screws[key] = rgba(rgb * head[:, :, None], head + (1.0 - head) * sink)
+    return _screws[key]
+
+
+def screw(img, x, y, r=5.0, k=1.0):
+    """A screw at x, y (final px). Each one is turned differently, as fitted by hand."""
     a = 0.6 + (x * 0.013 + y * 0.007) % 2.0
-    d.line((sc(x - r * .7 * math.cos(a)), sc(y - r * .7 * math.sin(a)), sc(x + r * .7 * math.cos(a)), sc(y + r * .7 * math.sin(a))),
-           fill=(48, 49, 52, 255), width=max(2, sc(r * .22)))
+    s = screw_img(sc(r * k), a)
+    img.alpha_composite(s, (int(round(sc(x) - s.width / 2)), int(round(sc(y) - s.height / 2))))
 
 
 # ---------------------------------------------------------------- metal discs (numpy)
+_polar = {}
+
+
 def polar(R):
-    n = 2 * R
-    yy, xx = np.mgrid[0:n, 0:n]
-    dx, dy = xx - R + 0.5, yy - R + 0.5
-    return np.hypot(dx, dy), np.arctan2(dy, dx)
+    if R not in _polar:
+        n = 2 * R
+        yy, xx = np.mgrid[0:n, 0:n]
+        dx, dy = xx - R + 0.5, yy - R + 0.5
+        _polar[R] = (np.hypot(dx, dy), np.arctan2(dy, dx))
+    return _polar[R]
 
 
-def metal_disc(R, tint=REEL_METAL, seed=3, contrast=1.0):
-    """A lathe-turned disc of radius R (drawing px): fixed light, ring grain. RGBA."""
+def metal_disc(R, tint=REEL_METAL, seed=3, contrast=1.0, rim=0.0):
+    """A lathe-turned disc of radius R (drawing px). Turned metal scatters light across its ring
+    grain, so the highlights are two fans toward and away from the light; each ring catches it at
+    a slightly different angle. rim: the width of a chamfered edge. RGBA."""
     r, th = polar(R)
     rng = np.random.default_rng(seed)
     rings = np.cumsum(rng.normal(0, 1, R + 2))
     kn = min(25, len(rings))
-    rings = (rings - np.convolve(rings, np.ones(kn) / kn, "same")) * 2.2
-    grain = rings[np.clip(r.astype(int), 0, R + 1)]
-    lum = (-34 + 62 * (np.cos(2 * (th - 0.9)) * 0.5 + 0.5) ** 2 + 20 * (np.cos(4 * (th + 0.3)) * 0.5 + 0.5) ** 3) * contrast + grain
+    rings = (rings - np.convolve(rings, np.ones(kn) / kn, "same")) * 2.0 + rng.normal(0, 1, R + 2) * 1.5
+    jit = np.convolve(rng.normal(0, 1, R + 2), np.ones(3) / 3, "same") * 0.07
+    ri = np.clip(r.astype(int), 0, R + 1)
+    t = th + jit[ri]
+    lobe = (np.cos(2 * (t - 0.93)) * 0.5 + 0.5) ** 2
+    lum = (-34 + 64 * lobe + 18 * (np.cos(4 * (t + 0.3)) * 0.5 + 0.5) ** 3) * contrast + rings[ri] * (0.55 + 0.9 * lobe)
+    if rim:
+        e = np.clip((r - (R - rim)) / rim, 0, 1)
+        facing = np.cos(th) * LIGHT_XY[0] + np.sin(th) * LIGHT_XY[1]
+        lum = lum * (1.0 - 0.6 * e) + e * (16 + 84 * np.clip(facing, 0, 1) ** 1.5 + 78 * np.clip(facing, -1, 0))
     rgb = np.clip(np.array(tint, float)[None, None, :] + lum[:, :, None], 0, 255)
-    a = np.clip((R - r) * 1.0, 0, 1) * 255
-    return Image.fromarray(np.dstack([rgb, a]).astype(np.uint8), "RGBA")
+    return rgba(rgb, np.clip(R - r, 0, 1))
 
 
 _reel_base = {}
+_reel_cache = {}
+
+
+def reel_parts(R):
+    """What does not turn with a reel of radius R: the flange's and the hub's metal under the fixed
+    light. (float RGBA arrays, and the hub's radius)"""
+    if R not in _reel_base:
+        r, th = polar(R)
+        hr = int(0.33 * R)
+        flange = np.asarray(metal_disc(R, seed=5, rim=max(2.0, R / 30.0)), dtype=np.float64).copy()
+        lum = np.zeros_like(r)
+        for rg in (0.925, 0.415):            # two turned grooves: a dark cut and its lit far wall
+            lum += -30 * np.exp(-((r - rg * R) / (R * 0.006)) ** 2) + 20 * np.exp(-((r - rg * R - R * 0.010) / (R * 0.006)) ** 2)
+        # the raised hub's shadow on the flange
+        rs = np.hypot(r * np.cos(th) - R * 0.014, r * np.sin(th) - R * 0.022)
+        sh = np.clip((hr * 1.05 - rs) / (R * 0.035), 0, 1) * 0.5
+        flange[:, :, :3] = np.clip((flange[:, :, :3] + lum[:, :, None]) * (1.0 - sh)[:, :, None], 0, 255)
+        hub = np.asarray(metal_disc(hr, tint=(226, 226, 222), seed=9, contrast=0.8, rim=max(2.0, hr / 8.0)), dtype=np.float64)
+        _reel_base[R] = (flange, hub, hr)
+    return _reel_base[R]
 
 
 def reel_top(R, angle):
-    """The turning part of a reel: flange with three windows, and the hub. R in drawing px. RGBA,
-    windows transparent. The light stays put; only the windows, holes and spokes turn."""
+    """The turning part of a reel: flange with three windows, and the hub. R in drawing px. RGBA.
+    The light stays put; only the windows, holes and spokes turn. The windows are see-through but
+    for the shadow the flange throws onto the tape pack below it."""
+    key = (R, round(angle % 120.0, 4))
+    if key in _reel_cache:
+        return _reel_cache[key]
     n = 2 * R
-    if R not in _reel_base:
-        _reel_base[R] = (metal_disc(R, seed=5), metal_disc(int(0.33 * R), tint=(224, 224, 220), seed=9, contrast=0.8))
-    img = _reel_base[R][0].copy()
-    d = ImageDraw.Draw(img)
-    d.ellipse((1, 1, n - 2, n - 2), outline=(94, 95, 96, 255), width=max(2, R // 60))
-    d.ellipse((R * 0.035, R * 0.035, n - R * 0.035, n - R * 0.035), outline=(228, 229, 228, 255), width=max(1, R // 110))
+    flange, hub, hr = reel_parts(R)
     cut = Image.new("L", (n, n), 0)
     dc = ImageDraw.Draw(cut)
     r1, r2 = 0.47 * R, 0.86 * R
@@ -394,42 +538,69 @@ def reel_top(R, angle):
         for a in (a0, a1):
             px, py = R + rm * math.cos(math.radians(a)), R + rm * math.sin(math.radians(a))
             dc.ellipse((px - wd / 2, py - wd / 2, px + wd / 2, py + wd / 2), fill=255)
-    edge = cut.filter(ImageFilter.MaxFilter(2 * max(1, R // 70) + 1))
-    img.paste((84, 85, 86, 255), (0, 0), ImageChops.subtract(edge, cut))      # rolled window edge
-    img.putalpha(ImageChops.subtract(img.getchannel("A"), cut))
-    hr = int(0.33 * R)
-    hub = _reel_base[R][1].copy()
-    hd = ImageDraw.Draw(hub)
-    hd.ellipse((0, 0, 2 * hr - 1, 2 * hr - 1), outline=(86, 87, 88, 255), width=max(2, R // 70))
+    C = as_arr(cut.filter(ImageFilter.GaussianBlur(0.7)))
+    disc = flange[:, :, 3] / 255.0
+    F = disc * (1.0 - C)
+    w = max(1.5, R / 50.0)
+    dif, spec = shade(relief(1.0 - C, w, depth=w * 1.15), amb=0.35, gloss=0.55, shin=12.0)     # rolled window edges
+    rgb = flange[:, :, :3] * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    sh = Image.new("L", (n, n), 0)
+    sh.paste(Image.fromarray((F * 255).astype(np.uint8), "L"), (int(round(R * 0.022)), int(round(R * 0.036))))
+    a_sh = 0.60 * as_arr(sh.filter(ImageFilter.GaussianBlur(max(1.0, R / 60.0)))) * disc
+    alpha = F + (1.0 - F) * a_sh
+    img = rgba(rgb * (F / np.maximum(alpha, 1e-6))[:, :, None], alpha)
+    # the hub: three drive holes and the keyed spindle hole
+    holes = Image.new("L", (2 * hr, 2 * hr), 0)
+    hd = ImageDraw.Draw(holes)
     for k in range(3):
         a = math.radians(angle + 60 + 120 * k)
         px, py = hr + 0.62 * hr * math.cos(a), hr + 0.62 * hr * math.sin(a)
         q = 0.14 * hr
-        hd.ellipse((px - q, py - q, px + q, py + q), fill=(40, 40, 40, 255), outline=(118, 119, 120, 255), width=max(1, R // 110))
+        hd.ellipse((px - q, py - q, px + q, py + q), fill=255)
     q = 0.26 * hr
-    hd.ellipse((hr - q, hr - q, hr + q, hr + q), fill=(34, 34, 35, 255), outline=(138, 139, 140, 255), width=max(2, R // 80))
+    hd.ellipse((hr - q, hr - q, hr + q, hr + q), fill=255)
     for k in range(3):
         a = math.radians(angle + 120 * k)
         hd.line((hr + 0.2 * q * math.cos(a), hr + 0.2 * q * math.sin(a), hr + 1.5 * q * math.cos(a), hr + 1.5 * q * math.sin(a)),
-                fill=(34, 34, 35, 255), width=max(2, int(q * 0.42)))
-    img.alpha_composite(hub, (R - hr, R - hr))
+                fill=255, width=max(2, int(q * 0.42)))
+    Hm = as_arr(holes.filter(ImageFilter.GaussianBlur(0.7)))
+    hw = max(1.2, hr / 26.0)
+    dif, spec = shade(relief(1.0 - Hm, hw, depth=hw * 1.3), amb=0.33, gloss=0.55, shin=12.0)
+    hs = Image.new("L", holes.size, 0)
+    hs.paste(holes.point(lambda v: 255 - v), (int(round(hr * 0.05)), int(round(hr * 0.08))))
+    deep = 20.0 + 34.0 * (1.0 - as_arr(hs.filter(ImageFilter.GaussianBlur(max(1.0, hr / 40.0)))))
+    hrgb = (hub[:, :, :3] * dif[:, :, None] + (255.0 * spec)[:, :, None]) * (1.0 - Hm)[:, :, None] + (deep * Hm)[:, :, None]
+    himg = rgba(hrgb, hub[:, :, 3] / 255.0)
+    sr = max(2, int(q * 0.60))
+    himg.alpha_composite(metal_disc(sr, tint=(232, 232, 230), seed=13, contrast=1.25, rim=max(1.0, sr / 3.0)), (hr - sr, hr - sr))
+    img.alpha_composite(himg, (R - hr, R - hr))
+    _reel_cache[key] = img
     return img
 
 
 def pack_disc(R, pr):
-    """What shows through the windows: the tape pack (radius pr) on the dark turntable."""
-    n = 2 * R
+    """What shows through the windows: the tape pack (radius pr), wound edge up, with the sheen of
+    its layers; around it the deck in the reel's shadow (the picture is see-through black there)."""
     r, th = polar(R)
     rng = np.random.default_rng(11)
-    rings = rng.normal(0, 1, R + 2) * 5
-    g = rings[np.clip(r.astype(int), 0, R + 1)] + 14 * (np.cos(2 * (th - 0.9)) * 0.5 + 0.5) ** 3
-    tape = np.clip(np.array(TAPE, float)[None, None, :] + g[:, :, None], 0, 255)
-    under = np.full((n, n, 3), (42, 42, 43), float) + (10 * (np.cos(th - 2.2)))[:, :, None]
-    rgb = np.where((r < pr)[:, :, None], tape, under)
-    edge = np.abs(r - pr) < max(1.0, R / 120)
-    rgb[edge] = (30, 20, 15)
-    a = np.clip((R * 0.9 - r), 0, 1) * 255
-    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a]).astype(np.uint8), "RGBA")
+    ri = np.clip(r.astype(int), 0, R + 1)
+    layers = rng.normal(0, 1, R + 2) * 3.4
+    bands = np.cumsum(rng.normal(0, 1, R + 2))
+    kn = min(31, len(bands))
+    bands = (bands - np.convolve(bands, np.ones(kn) / kn, "same")) * 1.3      # where the wind was tighter or looser
+    lobe = (np.cos(2 * (th - 0.93)) * 0.5 + 0.5) ** 3
+    sheen = 58 * lobe + 12 * (np.cos(2 * (th + 0.6)) * 0.5 + 0.5) ** 4
+    g = layers[ri] * (0.45 + 2.2 * lobe) + bands[ri]
+    tape = np.array(TAPE, float)[None, None, :] * 0.70 + g[:, :, None] + sheen[:, :, None] * np.array((1.0, 0.93, 0.88))[None, None, :]
+    edge = np.clip((r - (pr - R * 0.012)) / (R * 0.012), 0, 1)                # the outermost wraps turn away from the light
+    tape *= (1.0 - 0.45 * edge)[:, :, None]
+    inside = np.clip(pr - r + 0.5, 0, 1)
+    # the pack's own shadow on the deck, on the side away from the light
+    away = np.clip(-(np.cos(th) * LIGHT_XY[0] + np.sin(th) * LIGHT_XY[1]), 0, 1)
+    near = np.exp(-np.clip(r - pr, 0, None) / (R * 0.05))
+    under = 0.50 + 0.36 * near * (0.30 + 0.70 * away)
+    alpha = (inside + (1.0 - inside) * under) * np.clip(R * 0.9 - r, 0, 1)
+    return rgba(tape * (inside / np.maximum(inside + (1.0 - inside) * under, 1e-6))[:, :, None], alpha)
 
 
 def tangent(c1, r1, c2, r2):
@@ -534,82 +705,140 @@ def vu_angle(vu):
 
 
 def draw_meter(img, v, center, caption):
-    """A level meter without its needle: bezel, cream face, VU scale, caption and cover."""
+    """A level meter without its needle: a molded bezel, the lamp-lit cream dial recessed in it with
+    its printed VU scale, and the cover over the movement with its zero screw."""
     face = meter_face(v, center)
     fx0, fy0, fx1, fy1 = [sc(c) for c in face]
     cx, cy = center
-    d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle((v.X(cx - METER_W / 2), v.Y(cy - METER_H / 2), v.X(cx + METER_W / 2), v.Y(cy + METER_H / 2)),
-                        v.K(7), fill=KNOB_BODY + (255,), outline=(72, 74, 76, 255), width=max(1, v.K(1)))
+    ox0, oy0 = v.X(cx - METER_W / 2), v.Y(cy - METER_H / 2)
+    bw, bh = v.X(cx + METER_W / 2) - ox0, v.Y(cy + METER_H / 2) - oy0
     fw, fh = fx1 - fx0, fy1 - fy0
-    gy, gx = np.mgrid[0:fh, 0:fw]
-    glow = 1.0 - 0.28 * np.hypot((gx / fw - 0.5) * 1.2, gy / fh - 1.05) ** 1.5
-    fa = np.clip(np.array(VU_FACE, float)[None, None, :] * glow[:, :, None] * 1.12, 0, 255).astype(np.uint8)
-    img.paste(Image.fromarray(fa, "RGB").convert("RGBA"), (fx0, fy0), rmask_px((fw, fh), v.K(3)))
+    outer = rmask_px((bw, bh), v.K(7))
+    hole = Image.new("L", (bw, bh), 0)
+    ImageDraw.Draw(hole).rounded_rectangle((fx0 - ox0, fy0 - oy0, fx1 - ox0 - 1, fy1 - oy0 - 1), v.K(3), fill=255)
+    frame = as_arr(outer) * (1.0 - as_arr(hole))
+    rng = np.random.default_rng(81)
+    dif, spec = shade(relief(frame, v.K(3.0), depth=v.K(3.4), convex=True) + gblur(rng.normal(0, 1, frame.shape), 1.0) * 0.14,
+                      amb=0.40, gloss=0.50, shin=10.0)
+    rgb = np.array((27, 29, 31), float)[None, None, :] * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    img.alpha_composite(rgba(rgb, as_arr(outer)), (ox0, oy0))
+    # the dial: lit from behind (brightest low in the middle, warmer toward the corners), in the
+    # bezel's shadow along its top and left edges
+    gy, gx = np.mgrid[0:fh, 0:fw].astype(np.float64)
+    fall = np.hypot((gx / fw - 0.5) * 1.15, gy / fh - 0.70)
+    glow = 1.10 - 0.34 * fall ** 1.5
+    edge = v.K(2.6)
+    inner = 0.42 * np.exp(-gy / edge) + 0.30 * np.exp(-gx / edge) + 0.10 * np.exp(-(fw - gx) / edge)
+    lum = glow * (1.0 - inner)
+    fa = np.array(VU_FACE, float)[None, None, :] * np.dstack([lum, lum * (0.985 + 0.015 * glow), lum * (0.86 + 0.13 * glow)])
+    fa += rng.normal(0, 0.9, (fh, fw))[:, :, None]
+    img.paste(Image.fromarray(np.clip(fa, 0, 255).astype(np.uint8), "RGB").convert("RGBA"), (fx0, fy0), rmask_px((fw, fh), v.K(3)))
+    d = ImageDraw.Draw(img, "RGBA")
     (px, py), rad, cover = meter_geometry(face)
 
     def at(vu, r):
         a = math.radians(vu_angle(vu) - 90)
         return (px + r * math.cos(a), py + r * math.sin(a))
 
-    lw = max(2, v.K(1.4))
-    ink = (30, 28, 24, 255)
+    lw = max(2, v.K(1.1))
+    ink = (34, 30, 25, 255)
+    red = VU_RED + (255,)
     a_lo, a_zero, a_hi = vu_angle(-20) - 90, vu_angle(0) - 90, vu_angle(3) - 90
     d.arc((px - rad, py - rad, px + rad, py + rad), a_lo, a_zero, fill=ink, width=lw)
-    rr = rad + v.K(2.2)
-    d.arc((px - rr, py - rr, px + rr, py + rr), a_zero, a_hi, fill=VU_RED + (255,), width=max(3, v.K(3.4)))
+    rr = rad + v.K(2.0)
+    d.arc((px - rr, py - rr, px + rr, py + rr), a_zero, a_hi, fill=red, width=max(3, v.K(3.2)))
     f = ddin(7.5 * v.k, bold=False)
     labels = {-20: "20", -10: "10", -7: "7", -5: "5", -3: "3", 0: "0", 3: "3"}
-    for vu in (-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3):
-        col = VU_RED + (255,) if vu > 0 else ink
+    for vu in (-20, -10, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3):
+        col = red if vu > 0 else ink
         major = vu in labels
-        d.line(at(vu, rad) + at(vu, rad + v.K(5 if major else 3.5)), fill=col, width=lw)
+        fine = vu in (-6, -4)
+        d.line(at(vu, rad) + at(vu, rad + v.K(5 if major else 2.4 if fine else 3.5)), fill=col, width=max(1, lw // 2) if fine else lw)
         if major:
             d.text(at(vu, rad + v.K(11.5)), labels[vu], font=f, fill=col, anchor="mm")
+    # the lower scale every VU dial carries (percent modulation): a hairline arc, a tick each 20 %
+    r2 = rad - v.K(5.0)
+    d.arc((px - r2, py - r2, px + r2, py + r2), -136.0, a_zero, fill=ink, width=max(1, v.K(0.6)))
+    for pct in range(0, 101, 20):
+        a = math.radians(-46.0 + 92.0 * (pct / 100.0) * vu_fraction(0.0) - 90)
+        d.line((px + r2 * math.cos(a), py + r2 * math.sin(a), px + (r2 - v.K(2.6)) * math.cos(a), py + (r2 - v.K(2.6)) * math.sin(a)),
+               fill=ink, width=max(1, v.K(0.7)))
     d.text(((fx0 + fx1) / 2, fy0 + fh * 0.66), caption, font=ddin(8.5 * v.k), fill=ink, anchor="mm")
-    d.rounded_rectangle((fx0, cover, fx1, fy1), v.K(2), fill=KNOB_BODY + (255,))
+    # the cover: black molding, lit along its top edge
+    ch = fy1 - int(cover)
+    gyc = np.mgrid[0:ch, 0:fw][0].astype(np.float64)
+    cv = 24.0 + 46.0 * np.exp(-gyc / v.K(0.9)) + 5.0 * (1.0 - gyc / max(1, ch)) + rng.normal(0, 0.7, (ch, fw))
+    cov = Image.fromarray(np.clip(np.dstack([cv, cv * 1.02, cv * 1.05]), 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    with blend(img) as dg:                                      # its shadow on the dial
+        dg.rectangle((fx0, int(cover) - v.K(1.6), fx1 - 1, int(cover)), fill=(40, 30, 10, 70))
+    img.paste(cov, (fx0, int(cover)), rmask_px((fw, fh), v.K(3)).crop((0, fh - ch, fw, fh)))
+    screw(img, (face[0] + face[2]) / 2.0, (cover / S + face[3]) / 2.0, 2.3 * v.k)
 
 
 def needle_frame(face, k, vu):
-    """One frame of a meter's needle strip (final size): the needle at `vu`, cut at the cover, and
-    the glass's highlight over it. Transparent elsewhere, so the face shows through."""
+    """One frame of a meter's needle strip (final size): the needle at `vu` and its shadow on the
+    dial, both cut at the cover, under the reflections in the glass. Transparent elsewhere, so
+    the dial shows through."""
     fx0, fy0, fx1, fy1 = [sc(c) for c in face]
     fw, fh = fx1 - fx0, fy1 - fy0
     (px, py), rad, cover = meter_geometry(face)
     px, py, cover = px - fx0, py - fy0, cover - fy0
-    img = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img, "RGBA")
     a = math.radians(vu_angle(vu) - 90)
     r0, r1 = fh * 0.34, rad + sc(3 * k)
-    d.line((px + r0 * math.cos(a), py + r0 * math.sin(a), px + r1 * math.cos(a), py + r1 * math.sin(a)),
-           fill=(20, 20, 20, 255), width=max(2, sc(1.5 * k)))
-    cut = Image.new("L", img.size, 0)
+    line = (px + r0 * math.cos(a), py + r0 * math.sin(a), px + r1 * math.cos(a), py + r1 * math.sin(a))
+    cut = Image.new("L", (fw, fh), 0)
     ImageDraw.Draw(cut).rectangle((0, 0, fw, int(cover) - 1), fill=255)
-    img.putalpha(ImageChops.multiply(img.getchannel("A"), cut))
-    with blend(img) as dg:
-        dg.polygon([(0, 0), (fw * 0.62, 0), (fw * 0.40, fh), (0, fh)], fill=(255, 255, 255, 26))
+    nm = Image.new("L", (fw, fh), 0)
+    ImageDraw.Draw(nm).line(line, fill=255, width=max(2, sc(1.15 * k)))
+    nm = ImageChops.multiply(nm, cut)
+    img = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+    sh = Image.new("L", (fw, fh), 0)
+    sh.paste(nm, (sc(2.0 * k), sc(3.0 * k)))                    # the needle floats above the dial
+    sh = ImageChops.multiply(sh.filter(ImageFilter.GaussianBlur(sc(0.9 * k))), cut)
+    img.paste((38, 26, 8, 255), (0, 0), sh.point(lambda v: int(v * 0.60)))
+    img.paste((16, 15, 14, 255), (0, 0), nm)
+    gy, gx = np.mgrid[0:fh, 0:fw].astype(np.float64)
+    t = (gx + 0.55 * gy) / fw
+    glass = 0.13 * np.exp(-((t - 0.20) / 0.14) ** 2) + 0.07 * np.exp(-((t - 0.58) / 0.04) ** 2) + 0.10 * np.exp(-gy / (0.14 * fh))
+    img.alpha_composite(rgba(np.full((fh, fw, 3), 255.0), glass))
     img.putalpha(ImageChops.multiply(img.getchannel("A"), rmask_px((fw, fh), sc(3 * k))))
     return down(img)
 
 
 def head_body(v, lean=0.0, hx=HEADS[2][0]):
-    """A head (by default the PLAY head), leaning `lean` degrees about the point where it meets the
-    tape, as an RGBA layer in drawing px with its offset: (image, (x, y)). Its top is hidden by
-    the housing, or cut off by the strip's box."""
+    """A head (by default the PLAY head) in its polished shielding can, leaning `lean` degrees about
+    the point where it meets the tape, with its shadow on the deck, as an RGBA layer in drawing px
+    with its offset: (image, (x, y)). Its top is hidden by the housing, or cut off by the strip's
+    box."""
     top = HOUSING[3] - 16                # starts inside the housing, so a lean never shows its top
     w, h = v.K(30), v.Y(HEAD_BOTTOM) - v.Y(top)
-    grad = np.linspace(0, 1, w)[None, :]
-    lum = 150 + 80 * np.exp(-((grad - 0.32) / 0.16) ** 2) - 40 * grad
-    arr = np.repeat(np.clip(lum, 0, 255), h, axis=0)
-    head = Image.fromarray(np.dstack([arr, arr * 0.99, arr * 0.97]).astype(np.uint8), "RGB").convert("RGBA")
-    head.putalpha(rmask_px(head.size, v.K(4)))
+    x = np.linspace(-1, 1, w)[None, :]
+    y = np.arange(h, dtype=np.float64)[:, None]
+    # a polished can is a mirror: the light as a bright stripe, the room as a dark one beside it
+    lum = (150 + 88 * np.exp(-((x + 0.40) / 0.20) ** 2) + 26 * np.exp(-((x - 0.26) / 0.09) ** 2)
+           - 66 * np.exp(-((x - 0.60) / 0.17) ** 2) - 80 * np.clip((np.abs(x) - 0.80) / 0.20, 0, 1) ** 1.5)
+    lum = lum + np.random.default_rng(61).normal(0, 2.2, (1, w))
+    arr = np.repeat(lum, h, axis=0)
+    arr *= 0.42 + 0.58 * np.clip((y - v.K(15)) / v.K(9), 0, 1)          # the housing's shadow across its top
+    arr *= 1.0 - 0.30 * np.clip((y - (h - v.K(3.5))) / v.K(3.5), 0, 1)   # rounding under toward the tape
+    rgb = np.dstack([arr, arr * 0.99, arr * 0.965])
+    # the pole pieces show in the face: a darker bronze-colored insert with the gap down its middle
+    face_top = v.Y(226) - v.Y(top)
+    ins = np.clip(1.0 - (np.abs(x) - 0.30) / 0.05, 0, 1) * np.clip((y - face_top) / max(1.0, v.K(0.8)), 0, 1)
+    rgb = rgb * (1.0 - ins[:, :, None] * (1.0 - np.array((0.80, 0.74, 0.62))[None, None, :]))
+    head = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
     d = ImageDraw.Draw(head)
-    d.rounded_rectangle((0, 0, w - 1, h - 1), v.K(4), outline=(70, 70, 70, 255), width=max(1, v.K(0.8)))
-    d.line((w / 2, v.Y(226) - v.Y(top), w / 2, h), fill=(40, 40, 40, 255), width=max(1, v.K(0.9)))      # the gap
+    d.line((w / 2, face_top + v.K(1.5), w / 2, h), fill=(34, 30, 26, 255), width=max(1, v.K(0.9)))      # the gap
+    mask = rmask_px(head.size, v.K(4))
+    head.putalpha(mask)
     # a canvas wide and tall enough to lean in, pivot at its center
     side = 2 * h + 2 * w
     can = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    can.alpha_composite(head, (side // 2 - w // 2, side // 2 - h))
+    at = (side // 2 - w // 2, side // 2 - h)
+    shm = Image.new("L", (side, side), 0)
+    shm.paste(mask, at)
+    cast(can, shm, v.K(2.0), v.K(3.0), v.K(2.2), 0.5)
+    can.alpha_composite(head, at)
     if lean:
         can = can.rotate(-lean, resample=Image.BICUBIC, center=(side / 2, side / 2))
     return can, (v.X(hx) - side // 2, v.Y(HEAD_BOTTOM) - side // 2)
@@ -636,74 +865,146 @@ def visible(box, plate):
     return b if b[0] < b[2] and b[1] < b[3] else None
 
 
+def hole_img(r):
+    """A blind hole of radius r (drawing px): dark, its far wall catching a little light."""
+    n = 2 * int(r + 2)
+    yy, xx = np.mgrid[0:n, 0:n]
+    dx, dy = xx - n / 2 + 0.5, yy - n / 2 + 0.5
+    rr = np.hypot(dx, dy)
+    lit = np.clip(-(dx * LIGHT_XY[0] + dy * LIGHT_XY[1]) / max(r, 1.0), -1, 1)
+    lum = 30.0 + 58.0 * np.clip(lit, 0, 1) ** 2 * np.clip((rr - 0.45 * r) / (0.55 * r), 0, 1)
+    return rgba(np.dstack([lum, lum, lum * 1.03]), np.clip(r - rr + 0.5, 0, 1))
+
+
+def stamp(img, part, cx, cy):
+    img.alpha_composite(part, (int(cx - part.width // 2), int(cy - part.height // 2)))
+
+
+def guide_roller(full, cx, cy, R, seed):
+    """A tape guide: a turned flange, the raised polished roller on it, the bore of its shaft."""
+    stamp(full, metal_disc(R, tint=(168, 169, 170), seed=seed, contrast=0.9, rim=max(2.0, R * 0.16)), cx, cy)
+    rt = max(2, int(R * 0.70))
+    ring = Image.new("L", full.size, 0)
+    ImageDraw.Draw(ring).ellipse((cx - rt, cy - rt, cx + rt, cy + rt), fill=255)
+    cast(full, ring, R * 0.07, R * 0.11, max(1.0, R * 0.08), 0.5)
+    stamp(full, metal_disc(rt, tint=(218, 219, 218), seed=seed + 1, contrast=1.1, rim=max(1.5, rt * 0.14)), cx, cy)
+    stamp(full, hole_img(max(2.0, R * 0.26)), cx, cy)
+
+
+def pinch_roller(full, cx, cy, R):
+    """The pinch roller: a matte rubber tire, rounded over at its edge, on a turned metal hub."""
+    r, th = polar(R)
+    p = r / R
+    z = R * 0.42 * np.sqrt(np.clip(1.0 - np.clip((p - 0.74) / 0.26, 0, 1) ** 2, 0, 1))
+    z = z - R * 0.05 * np.clip((0.56 - p) / 0.06, 0, 1)                      # the hub sits in a shallow recess
+    rng = np.random.default_rng(23)
+    dif, spec = shade(z + gblur(rng.normal(0, 1, r.shape), 1.2) * 0.35, amb=0.45, gloss=0.16, shin=5.0, fill=0.7)
+    rgb = np.array((31, 31, 33), float)[None, None, :] * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    full.alpha_composite(rgba(rgb, np.clip(R - r, 0, 1)), (cx - R, cy - R))
+    r2 = int(R * 0.46)
+    stamp(full, metal_disc(r2, seed=23, rim=max(1.5, r2 * 0.12)), cx, cy)
+    stamp(full, hole_img(max(2.0, R * 0.14)), cx, cy)
+
+
+def capstan(full, cx, cy, R):
+    """The capstan: the polished end of a steel shaft."""
+    stamp(full, metal_disc(R, tint=(214, 214, 212), seed=25, contrast=1.3, rim=max(1.5, R * 0.3)), cx, cy)
+    r, th = polar(R)
+    hot = np.exp(-((r * np.cos(th) + 0.28 * R) ** 2 + (r * np.sin(th) + 0.34 * R) ** 2) / (0.22 * R) ** 2)
+    full.alpha_composite(rgba(np.full(r.shape + (3,), 255.0), 0.8 * hot * np.clip(R - r, 0, 1)), (cx - R, cy - R))
+
+
 def deck_scene(img, plate, v, moving):
     """Draws the machine onto img (drawing px), clipped to the plate. moving: which of the moving
     parts have their own film strips (and so are left out here): 'reels', 'meters', 'head'."""
     full = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    sh = Image.new("L", img.size, 0)
-    ds = ImageDraw.Draw(sh)
-    off = v.K(5)
+    tw = max(3, v.K(3.0))
+    hx0, hy0, hx1, hy1 = HOUSING
+    tape_runs = [tangent(REEL_L, PACK_L, ROLL_L, ROLL_RAD), tangent(ROLL_R, ROLL_RAD, REEL_R, PACK_R),
+                 ((ROLL_L[0], TAPE_Y - 1), (ROLL_R[0], TAPE_Y - 1))]
+    shown = [center for center, _, _ in METERS if visible(meter_face(v, center), plate)]
+
+    # shadows on the deck: a long soft one from each tall part, a close one where a part meets the
+    # plate, and the tape's (it runs a little above the deck)
+    tall = Image.new("L", img.size, 0)
+    low = Image.new("L", img.size, 0)
+    thin = Image.new("L", img.size, 0)
+    dt, dl, dn = ImageDraw.Draw(tall), ImageDraw.Draw(low), ImageDraw.Draw(thin)
     for (cx, cy), r in ((REEL_L, REEL_RAD), (REEL_R, REEL_RAD), (ROLL_L, ROLL_RAD), (ROLL_R, ROLL_RAD), (PINCH, PINCH_RAD)):
-        ds.ellipse((v.X(cx) - v.K(r) + off // 2, v.Y(cy) - v.K(r) + off, v.X(cx) + v.K(r) + off // 2, v.Y(cy) + v.K(r) + off), fill=150)
-    ds.rounded_rectangle((v.X(532), v.Y(186) + off, v.X(748), v.Y(236) + off), v.K(6), fill=150)
-    full.paste((0, 0, 0, 255), (0, 0), sh.filter(ImageFilter.GaussianBlur(v.K(5))))
+        dt.ellipse((v.X(cx) - v.K(r), v.Y(cy) - v.K(r), v.X(cx) + v.K(r), v.Y(cy) + v.K(r)), fill=255)
+    dt.rounded_rectangle((v.X(hx0), v.Y(hy0), v.X(hx1), v.Y(hy1)), v.K(5), fill=255)
+    dl.ellipse((v.X(CAPSTAN[0]) - v.K(6.5), v.Y(CAPSTAN[1]) - v.K(6.5), v.X(CAPSTAN[0]) + v.K(6.5), v.Y(CAPSTAN[1]) + v.K(6.5)), fill=255)
+    for cx, cy in shown:
+        dl.rounded_rectangle((v.X(cx - METER_W / 2), v.Y(cy - METER_H / 2), v.X(cx + METER_W / 2), v.Y(cy + METER_H / 2)), v.K(7), fill=255)
+    for p, q in tape_runs:
+        dn.line((v.X(p[0]), v.Y(p[1]), v.X(q[0]), v.Y(q[1])), fill=255, width=tw)
+    cast(full, tall, v.K(4), v.K(7), v.K(6), 0.46)
+    cast(full, tall, v.K(1), v.K(2), v.K(2), 0.42)
+    cast(full, low, v.K(1.2), v.K(2.2), v.K(2.2), 0.55)
+    cast(full, thin, v.K(1.5), v.K(3.5), v.K(1.6), 0.42)
+    # under a reel the deck shows through the windows: pack_disc shades it there
+    lit = Image.new("L", img.size, 255)
+    for cx, cy in (REEL_L, REEL_R):
+        r = v.K(REEL_RAD) * 0.9
+        ImageDraw.Draw(lit).ellipse((v.X(cx) - r, v.Y(cy) - r, v.X(cx) + r, v.Y(cy) + r), fill=0)
+    full.putalpha(ImageChops.multiply(full.getchannel("A"), lit))
     d = ImageDraw.Draw(full, "RGBA")
-    tw = max(3, v.K(3.2))
 
     def tape_line(p, q):
-        d.line((v.X(p[0]), v.Y(p[1]), v.X(q[0]), v.Y(q[1])), fill=TAPE + (255,), width=tw)
-        d.line((v.X(p[0]), v.Y(p[1]) - tw // 2, v.X(q[0]), v.Y(q[1]) - tw // 2), fill=(120, 84, 62, 255), width=max(1, tw // 4))
+        """Tape, seen edge on: dark oxide brown with a thin line of sheen along its upper edge."""
+        d.line((v.X(p[0]), v.Y(p[1]), v.X(q[0]), v.Y(q[1])), fill=blend_col(TAPE, (0, 0, 0), 0.25) + (255,), width=tw)
+        d.line((v.X(p[0]), v.Y(p[1]) - tw // 4, v.X(q[0]), v.Y(q[1]) - tw // 4), fill=(96, 70, 56, 255), width=max(1, tw // 3))
+        d.line((v.X(p[0]), v.Y(p[1]) - tw // 3, v.X(q[0]), v.Y(q[1]) - tw // 3), fill=(168, 146, 130, 200), width=max(1, tw // 6))
 
     for (cx, cy), pr in ((REEL_L, PACK_L), (REEL_R, PACK_R)):
         R = v.K(REEL_RAD)
         full.alpha_composite(pack_disc(R, v.K(pr)), (v.X(cx) - R, v.Y(cy) - R))
-    tape_line(*tangent(REEL_L, PACK_L, ROLL_L, ROLL_RAD))
-    tape_line(*tangent(ROLL_R, ROLL_RAD, REEL_R, PACK_R))
+    tape_line(*tape_runs[0])
+    tape_line(*tape_runs[1])
     if "reels" not in moving:
         for (cx, cy) in (REEL_L, REEL_R):
             R = v.K(REEL_RAD)
             full.alpha_composite(reel_top(R, 0.0), (v.X(cx) - R, v.Y(cy) - R))
-    d = ImageDraw.Draw(full, "RGBA")
-    tape_line((ROLL_L[0], TAPE_Y - 1), (ROLL_R[0], TAPE_Y - 1))
-    for cx, cy in (ROLL_L, ROLL_R):
-        R = v.K(ROLL_RAD)
-        full.alpha_composite(metal_disc(R, seed=21), (v.X(cx) - R, v.Y(cy) - R))
-        d.ellipse((v.X(cx) - R, v.Y(cy) - R, v.X(cx) + R, v.Y(cy) + R), outline=(80, 80, 80, 255), width=max(1, v.K(1)))
-        q = v.K(4)
-        d.ellipse((v.X(cx) - q, v.Y(cy) - q, v.X(cx) + q, v.Y(cy) + q), fill=(46, 46, 46, 255))
-    # head block: painted housing, three heads whose faces meet the tape
-    hx0, hy0, hx1, hy1 = HOUSING
+    # head block: three heads whose faces meet the tape, under a die-cast housing
     for hx, lab in HEADS:
         if lab == "PLAY" and "head" in moving:
             continue
         can, (ox, oy) = head_body(v, hx=hx)
-        full.alpha_composite(can, (ox, oy))
-    hb = painted(hx1 - hx0, hy1 - hy0, (44, 46, 50), seed=31).resize((v.X(hx1) - v.X(hx0), v.Y(hy1) - v.Y(hy0)))
-    full.paste(hb, (v.X(hx0), v.Y(hy0)), rmask_px(hb.size, v.K(5)))
-    d.rounded_rectangle((v.X(hx0), v.Y(hy0), v.X(hx1), v.Y(hy1)), v.K(5), outline=(96, 100, 106, 255), width=max(1, v.K(0.8)))
+        bx0, by0, bx1, by1 = v.X(hx - 44), v.Y(top_of_heads()), v.X(hx + 44), v.Y(TAPE_Y - 1)       # as the strip's box cuts it
+        full.alpha_composite(can.crop((bx0 - ox, by0 - oy, bx1 - ox, by1 - oy)), (bx0, by0))
+    d = ImageDraw.Draw(full, "RGBA")
+    tape_line(*tape_runs[2])
+    for (cx, cy), (tx, ty) in ((ROLL_L, tape_runs[0][1]), (ROLL_R, tape_runs[1][0])):      # the wrap around each guide
+        a = math.degrees(math.atan2(ty - cy, tx - cx))
+        R = v.K(ROLL_RAD)
+        d.arc((v.X(cx) - R - tw // 2, v.Y(cy) - R - tw // 2, v.X(cx) + R + tw // 2, v.Y(cy) + R + tw // 2), min(a, 90.0), max(a, 90.0),
+              fill=blend_col(TAPE, (0, 0, 0), 0.25) + (255,), width=tw)
+    for i, (cx, cy) in enumerate((ROLL_L, ROLL_R)):
+        guide_roller(full, v.X(cx), v.Y(cy), v.K(ROLL_RAD), 21 + 4 * i)
+    size = (v.X(hx1) - v.X(hx0), v.Y(hy1) - v.Y(hy0))
+    hm = rmask_px(size, v.K(5))
+    hb = np.asarray(painted((hx1 - hx0) * v.k + 2, (hy1 - hy0) * v.k + 2, (40, 42, 46), seed=31, grain=1.5, falloff=0.06).crop((0, 0) + size), dtype=np.float64)
+    dif, spec = shade(relief(as_arr(hm), v.K(2.6), depth=v.K(2.6), convex=True), amb=0.36, gloss=0.42, shin=9.0)
+    full.alpha_composite(rgba(hb * dif[:, :, None] + (255.0 * spec)[:, :, None], as_arr(hm)), (v.X(hx0), v.Y(hy0)))
+    d = ImageDraw.Draw(full, "RGBA")
     f = ddin(8.6 * v.k)
     for hx, lab in HEADS:
+        d.text((v.X(hx) - 1, v.Y(203) - 1), lab, font=f, fill=(0, 0, 0, 130), anchor="mm")
         d.text((v.X(hx), v.Y(203)), lab, font=f, fill=CREAM + (255,), anchor="mm")
     for sx in (hx0 + 10, hx1 - 10):
-        screw(d, v.c[0] + (sx - v.f[0]) * v.k, v.c[1] + (193 - v.f[1]) * v.k, 3.4, v.k)
+        screw(full, v.x1(sx), v.y1(193), 3.4, v.k)
     # capstan and pinch roller
-    R = v.K(PINCH_RAD)
-    px, py = v.X(PINCH[0]), v.Y(PINCH[1])
-    d.ellipse((px - R, py - R, px + R, py + R), fill=(26, 26, 27, 255), outline=(60, 60, 60, 255), width=max(1, v.K(1)))
-    d.ellipse((px - R * .82, py - R * .86, px + R * .7, py + R * .6), outline=(58, 58, 60, 255), width=max(1, v.K(1.2)))
-    r2 = int(R * 0.46)
-    full.alpha_composite(metal_disc(r2, seed=23), (px - r2, py - r2))
-    q = int(R * 0.14)
-    d.ellipse((px - q, py - q, px + q, py + q), fill=(40, 40, 40, 255))
-    R = v.K(6.5)
-    cx, cy = v.X(CAPSTAN[0]), v.Y(CAPSTAN[1])
-    full.alpha_composite(metal_disc(R, tint=(226, 226, 224), seed=25), (cx - R, cy - R))
-    d.ellipse((cx - R, cy - R, cx + R, cy + R), outline=(70, 70, 70, 255), width=max(1, v.K(0.8)))
+    pinch_roller(full, v.X(PINCH[0]), v.Y(PINCH[1]), v.K(PINCH_RAD))
+    capstan(full, v.X(CAPSTAN[0]), v.Y(CAPSTAN[1]), v.K(6.5))
     for center, caption, _ in METERS:
-        if visible(meter_face(v, center), plate):
+        if center in shown:
             draw_meter(full, v, center, caption)
     full.putalpha(ImageChops.multiply(full.getchannel("A"), plate_clip(img.size, plate)))
     img.alpha_composite(full)
+
+
+def top_of_heads():
+    return HOUSING[3] - 16
 
 
 def reel_frames(v, plate, center, k_frames):
@@ -740,49 +1041,89 @@ def frame_of(strip, k, frames):
     return strip.crop((0, k * h, strip.width, (k + 1) * h))
 
 
+def engrave(img, layer, depth=1):
+    """Lays paint-filled engraving (an RGBA layer) onto img: the cut's upper left wall is in shadow
+    and its lower right wall catches the light, so the lettering sits in the surface."""
+    a = layer.getchannel("A")
+    dark = Image.new("L", img.size, 0)
+    dark.paste(a, (-depth, -depth))
+    lightm = Image.new("L", img.size, 0)
+    lightm.paste(a, (depth, depth))
+    img.paste((0, 0, 0, 255), (0, 0), dark.point(lambda v: int(v * 0.60)))
+    img.paste((255, 255, 255, 255), (0, 0), ImageChops.subtract(lightm, a).point(lambda v: int(v * 0.16)))
+    img.alpha_composite(layer)
+
+
 def nameplate():
-    """The name badge (its own picture): a black anodized strip, cream lettering, an oxide rule."""
+    """The name badge (its own picture): a black anodized strip with bright cut edges, riveted on;
+    engraved cream lettering, an oxide rule."""
     w, h = BADGE[2], BADGE[3]
-    img = Image.new("RGBA", (sc(w), sc(h)), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img, "RGBA")
-    d.rectangle((0, 0, sc(w) - 1, sc(h) - 1), fill=(22, 24, 26, 255), outline=(72, 74, 78, 255), width=S)
+    ws, hs = sc(w), sc(h)
+    tex = np.asarray(brushed(w, h, (25, 27, 29), amount=2.6, seed=51, sheen=0.22), dtype=np.float64)
+    pad = sc(4)
+    m = np.zeros((hs + 2 * pad, ws + 2 * pad))
+    m[pad:-pad, pad:-pad] = 1.0
+    dif, spec = shade(relief(m, sc(1.3), depth=sc(1.5))[pad:-pad, pad:-pad], amb=0.3, gloss=0.75, shin=8.0)
+    img = Image.fromarray(np.clip(tex * dif[:, :, None] + (255.0 * spec)[:, :, None], 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer, "RGBA")
     cx, cy = w / 2, h / 2
     text(d, (cx, cy - h * 0.10), NAME, ddin(22), CREAM, tracking=6)
     d.rectangle((sc(cx - w * 0.40), sc(cy + h * 0.22), sc(cx + w * 0.40), sc(cy + h * 0.22) + S), fill=OXIDE + (255,))
     text(d, (cx, cy + h * 0.37), SUBLINE, ddin(9, bold=False), MUTED, tracking=3)
+    engrave(img, layer)
+    for x in (9, w - 9):
+        screw(img, x, cy, 2.4)
     return down(img)
 
 
 # --------------------------------------------------------------------------------------------
 # Controls
 # --------------------------------------------------------------------------------------------
-CAP = metal_disc(160, tint=CAP_METAL, seed=41)
+CAP = metal_disc(160, tint=CAP_METAL, seed=41, contrast=1.05, rim=11.0)
+KNOB_RADIUS = 0.455 * KNOB          # the skirt's radius in final px
+SKIRT = (31, 34, 37)                # molded black skirt, as the light finds it (KNOB_BODY in its shade)
 
 
 def knob_frame(t, size=KNOB, q=4):
-    """One film-strip frame: a skirted pointer knob. Only the pointer and the grip marks turn."""
+    """One film-strip frame: a pointer knob, a molded black skirt with a fluted grip around a turned
+    aluminum cap. The light stays put; only the pointer lines and the flutes turn."""
     n = size * q
     c = n / 2
-    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    sh = Image.new("L", (n, n), 0)
-    ImageDraw.Draw(sh).ellipse((c - 0.44 * n, c - 0.40 * n, c + 0.46 * n, c + 0.50 * n), fill=170)
-    img.paste((0, 0, 0, 255), (0, 0), sh.filter(ImageFilter.GaussianBlur(n * 0.03)))
-    d = ImageDraw.Draw(img, "RGBA")
     R = 0.455 * n
-    d.ellipse((c - R, c - R, c + R, c + R), fill=KNOB_BODY + (255,), outline=(76, 79, 82, 255), width=int(q * 1.2))
-    d.ellipse((c - R * .93, c - R * .93, c + R * .93, c + R * .93), outline=(8, 9, 9, 255), width=int(q * 1.5))
+    yy, xx = np.mgrid[0:n, 0:n]
+    dx, dy = xx - c + 0.5, yy - c + 0.5
+    r, th = np.hypot(dx, dy), np.arctan2(dy, dx)
+    p = r / R
     a = math.radians(-SWEEP + 2 * SWEEP * t - 90)
-    for k in range(1, 20):
-        b = a + k * 2 * math.pi / 20
-        d.line((c + R * .74 * math.cos(b), c + R * .74 * math.sin(b), c + R * .90 * math.cos(b), c + R * .90 * math.sin(b)),
-               fill=(54, 57, 60, 255), width=int(q * 1.6))
-    d.line((c + R * .60 * math.cos(a), c + R * .60 * math.sin(a), c + R * .95 * math.cos(a), c + R * .95 * math.sin(a)),
-           fill=CREAM + (255,), width=int(q * 4.2))
     cr = int(R * 0.62)
+    # the skirt: a level shoulder, then a rounded fall to the panel, with twenty grip flutes
+    z = 0.30 * (1.0 - np.clip((p - 0.68) / 0.32, 0, 1) ** 1.8)
+    groove = np.clip((np.cos(20 * (th - a)) - 0.62) / 0.38, 0, 1)
+    z = z - 0.045 * groove * np.clip((p - 0.72) / 0.05, 0, 1) * np.clip((0.985 - p) / 0.03, 0, 1)
+    z = z - 0.05 * np.clip(1.0 - np.abs(p - 0.635) / 0.025, 0, 1)            # the seam around the cap
+    dif, spec = shade(z * R, amb=0.36, gloss=0.50, shin=11.0, fill=1.1)
+    rgb = np.array(SKIRT, float)[None, None, :] * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    # the cap stands proud of the skirt: its shadow falls on the shoulder
+    sh = np.clip((cr * 1.0 - np.hypot(dx - R * 0.025, dy - R * 0.04)) / (R * 0.05), 0, 1)
+    rgb *= (1.0 - 0.55 * sh)[:, :, None]
+    alpha = np.clip(R - r, 0, 1)
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    foot = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(foot).ellipse((c - R, c - R, c + R, c + R), fill=255)
+    cast(img, foot, n * 0.008, n * 0.016, n * 0.012, 0.75)               # where the knob meets the panel
+    img.alpha_composite(rgba(rgb, alpha))
+    # the pointer: a cream paint-filled line down the skirt
+    line = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(line).line((c + R * .66 * math.cos(a), c + R * .66 * math.sin(a), c + R * .965 * math.cos(a), c + R * .965 * math.sin(a)),
+                              fill=255, width=int(q * 3.4))
+    paint = np.clip(0.80 + 0.20 * dif, 0.7, 1.08)
+    img.alpha_composite(rgba(np.array(CREAM, float)[None, None, :] * paint[:, :, None], as_arr(line) * alpha))
     img.alpha_composite(CAP.resize((2 * cr, 2 * cr), Image.LANCZOS), (int(c - cr), int(c - cr)))
-    d.ellipse((c - cr, c - cr, c + cr, c + cr), outline=(70, 68, 62, 255), width=int(q * 1.0))
-    d.line((c + cr * .30 * math.cos(a), c + cr * .30 * math.sin(a), c + cr * .92 * math.cos(a), c + cr * .92 * math.sin(a)),
-           fill=OXIDE + (255,), width=int(q * 3.0))
+    d = ImageDraw.Draw(img, "RGBA")
+    ends = (c + cr * .30 * math.cos(a), c + cr * .30 * math.sin(a), c + cr * .90 * math.cos(a), c + cr * .90 * math.sin(a))
+    d.line(tuple(e - q * 0.5 for e in ends), fill=(40, 30, 24, 150), width=int(q * 3.0))      # the cut's shaded wall
+    d.line(ends, fill=OXIDE + (255,), width=int(q * 2.6))
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -793,47 +1134,64 @@ def faded(im):
     return im
 
 
-def key_image(on, lamp=AMBER, q=3):
-    """A transport-style key: a dark cap with a lamp window along the top. The caption is live text."""
+def key_image(on, lamp=AMBER, q=4):
+    """A transport-style key: a molded dark cap with a lamp lens let into it along the top. Lit, the
+    lens is hottest in the middle and its light spills onto the cap. The caption is live text."""
     px, py = KEY_PAD
     n = (KEY_IMG[0] * q, KEY_IMG[1] * q)
-    img = Image.new("RGBA", n, (0, 0, 0, 0))
     x0, y0, x1, y1 = px * q, py * q, (px + KEY_W) * q, (py + KEY_H) * q
-    if on:
-        gl = Image.new("L", n, 0)
-        ImageDraw.Draw(gl).rounded_rectangle((x0 + 8 * q, y0 + 4 * q, x1 - 8 * q, y0 + 22 * q), 4 * q, fill=140)
-        img.paste(lamp + (255,), (0, 0), gl.filter(ImageFilter.GaussianBlur(4 * q)))
-    with blend(img) as dg:
-        dg.rounded_rectangle((x0, y0 + q, x1, y1 + 2 * q), 6 * q, fill=(4, 5, 6, 200))
-    d = ImageDraw.Draw(img, "RGBA")
-    cap = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
-    dc = ImageDraw.Draw(cap)
-    for i in range(cap.height):
-        dc.line((0, i, cap.width, i), fill=blend_col(KEY_TOP, KEY_BOTTOM, i / cap.height) + (255,))
-    img.paste(cap, (x0, y0), rmask_px(cap.size, 6 * q))
-    d.rounded_rectangle((x0, y0, x1 - 1, y1 - 1), 6 * q, outline=(14, 15, 17, 255), width=2 * q)
-    d.rounded_rectangle((x0 + 2 * q, y0 + 2 * q, x1 - 2 * q - 1, y1 - 2 * q - 1), 5 * q, outline=(90, 94, 99, 255), width=q)
+    capm = Image.new("L", n, 0)
+    ImageDraw.Draw(capm).rounded_rectangle((x0, y0, x1 - 1, y1 - 1), 6 * q, fill=255)
+    lensm = Image.new("L", n, 0)
     lx0, ly0, lx1, ly1 = x0 + 10 * q, y0 + 9 * q, x1 - 10 * q, y0 + 21 * q
+    ImageDraw.Draw(lensm).rounded_rectangle((lx0, ly0, lx1, ly1), 3 * q, fill=255)
+    A, L = as_arr(capm), as_arr(lensm.filter(ImageFilter.GaussianBlur(0.4 * q)))
+    img = Image.new("RGBA", n, (0, 0, 0, 0))
+    cast(img, capm, 0.5 * q, 1.0 * q, 0.9 * q, 0.85)                       # the gap the key moves in
+    rng = np.random.default_rng(71)
+    z = relief(A, 4.5 * q, depth=3.0 * q, convex=True) - 1.6 * q * np.clip(2.0 * gblur(L, 0.8 * q) - 0.5, 0, 1)
+    z = z + gblur(rng.normal(0, 1, A.shape), 1.0 * q) * 0.35 * q           # the molding's fine texture
+    dif, spec = shade(z, amb=0.42, gloss=0.26, shin=7.0, fill=0.35)
+    yv = np.linspace(0, 1, n[1])[:, None, None]
+    alb = np.array(KEY_TOP, float)[None, None, :] * (1.0 - yv) + np.array(KEY_BOTTOM, float)[None, None, :] * yv
+    rgb = alb * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    lampc = np.array(lamp, float)[None, None, :]
+    inner = Image.new("L", n, 0)
+    inner.paste(lensm.point(lambda v: 255 - v), (int(1.2 * q), int(1.6 * q)))
+    shadow = as_arr(inner.filter(ImageFilter.GaussianBlur(1.0 * q)))        # the lens sits below the cap's surface
+    gy = np.mgrid[0:n[1], 0:n[0]][0]
+    streak = np.exp(-((gy - (ly0 + 3.2 * q)) / (1.3 * q)) ** 2)             # the room's light in the lens's face
     if on:
-        d.rounded_rectangle((lx0, ly0, lx1, ly1), 3 * q, fill=lamp + (255,))
-        with blend(img) as dg:
-            dg.rounded_rectangle((lx0 + 3 * q, ly0 + 2 * q, lx1 - 3 * q, ly0 + 5 * q), 2 * q, fill=(255, 255, 255, 110))
+        core = np.clip(2.0 * gblur(L, 2.4 * q) - 0.9, 0, 1)
+        lens = lampc * (0.80 + 0.20 * core)[:, :, None] + (255.0 - lampc) * (0.50 * core ** 2)[:, :, None]
+        lens = lens * (1.0 - 0.22 * shadow)[:, :, None] + (22.0 * streak)[:, :, None]
+        spill = (0.55 * gblur(L, 4.0 * q) + 0.38 * gblur(L, 11.0 * q)) * (1.0 - L)
+        rgb = rgb + lampc * (0.62 * spill)[:, :, None]
     else:
-        off = AMBER_OFF if lamp == AMBER else WHITE_OFF
-        d.rounded_rectangle((lx0, ly0, lx1, ly1), 3 * q, fill=off + (255,), outline=(10, 10, 10, 255), width=q)
+        off = np.array(AMBER_OFF if lamp == AMBER else WHITE_OFF, float)[None, None, :]
+        lens = off * (1.0 - 0.55 * shadow)[:, :, None] * 0.9 + (26.0 * streak * (1.0 - 0.5 * shadow))[:, :, None]
+    rgb = rgb * (1.0 - L)[:, :, None] + lens * L[:, :, None]
+    img.alpha_composite(rgba(rgb, A))
     return img.resize(KEY_IMG, Image.LANCZOS)
+
+
+BLANK_BOX = (34, 30, CELL - 34, 96)     # the blanking plate inside a slot
 
 
 def blank_plate():
     """An unused position: a small screwed-on blanking plate, as a picture the size of a slot."""
     img = Image.new("RGBA", (sc(CELL), sc(SLOT_H)), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img, "RGBA")
-    bx0, by0, bx1, by1 = 34, 30, CELL - 34, 96
-    with blend(img) as dg:
-        dg.rounded_rectangle((sc(bx0), sc(by0) + S, sc(bx1), sc(by1) + 2 * S), sc(4), fill=(0, 0, 0, 90))
-    d.rounded_rectangle((sc(bx0), sc(by0), sc(bx1), sc(by1)), sc(4), fill=PANEL_HI + (255,), outline=PANEL_LO + (255,), width=S)
-    screw(d, (bx0 + bx1) / 2, by0 + 10, 3.2)
-    screw(d, (bx0 + bx1) / 2, by1 - 10, 3.2)
+    bx0, by0, bx1, by1 = BLANK_BOX
+    size = (sc(bx1 - bx0), sc(by1 - by0))
+    m = rmask_px(size, sc(4))
+    full = Image.new("L", img.size, 0)
+    full.paste(m, (sc(bx0), sc(by0)))
+    cast(img, full, sc(0.5), sc(1.0), sc(1.0), 0.7)
+    tex = np.asarray(painted(bx1 - bx0, by1 - by0, blend_col(PANEL, PANEL_HI, 0.75), seed=61, falloff=0.05), dtype=np.float64)
+    dif, spec = shade(relief(as_arr(m), sc(1.6), depth=sc(1.4)), amb=0.38, gloss=0.30, shin=9.0)
+    img.alpha_composite(rgba(tex * dif[:, :, None] + (255.0 * spec)[:, :, None], as_arr(m)), (sc(bx0), sc(by0)))
+    screw(img, (bx0 + bx1) / 2, by0 + 10, 3.2)
+    screw(img, (bx0 + bx1) / 2, by1 - 10, 3.2)
     return down(img)
 
 
@@ -861,15 +1219,15 @@ def scale_ring(d, cx, cy, kind):
         d.polygon([(sc(cx), sc(cy - 60)), (sc(cx - 4), sc(cy - 67)), (sc(cx + 4), sc(cy - 67))], fill=OXIDE + (255,))
 
 
-def header(d, x, y, w, title):
-    """An engraved block title with a rule either side."""
+def header(d, dl, x, y, w, title):
+    """An engraved block title (onto the lettering layer dl) with a milled groove either side."""
     f = ddin(15)
-    tw = text_w(d, title, f, 2.0)
-    text(d, (x + w / 2, y), title, f, CREAM, tracking=2.0, shadow=(0, 0, 0, 160))
+    tw = text_w(dl, title, f, 2.0)
+    text(dl, (x + w / 2, y), title, f, CREAM, tracking=2.0)
     for a, b in ((x + 6, x + w / 2 - tw / 2 - 12), (x + w / 2 + tw / 2 + 12, x + w - 6)):
         if b > a:
-            d.line((sc(a), sc(y), sc(b), sc(y)), fill=RULE_HI + (255,), width=S)
-            d.line((sc(a), sc(y) + S, sc(b), sc(y) + S), fill=RULE_LO + (255,), width=S)
+            d.line((sc(a), sc(y) - 1, sc(b), sc(y) - 1), fill=RULE_LO + (255,), width=S)
+            d.line((sc(a), sc(y) + S - 1, sc(b), sc(y) + S - 1), fill=RULE_HI + (150,), width=1)
 
 
 def flow_block(d, x, y):
@@ -976,38 +1334,56 @@ def draw_page(page, with_deco=True):
     panel = PANEL_1 if first else PANEL_N
     pi = [p["name"] for p in PAGES].index(page["name"])
     img = Image.new("RGBA", (sc(W), sc(H)), GROUND + (255,))
-    plate_onto(img, plate, brushed(plate[2] - plate[0], plate[3] - plate[1], PLATE, seed=100 + pi))
-    plate_onto(img, panel, painted(panel[2] - panel[0], panel[3] - panel[1], PANEL, seed=200 + pi))
-    d = ImageDraw.Draw(img, "RGBA")
+    plate_onto(img, plate, brushed(plate[2] - plate[0], plate[3] - plate[1], PLATE, seed=100 + pi), bevel=2.5, gloss=0.45)
+    plate_onto(img, panel, painted(panel[2] - panel[0], panel[3] - panel[1], PANEL, seed=200 + pi), bevel=2.2, gloss=0.16)
     for box in (plate, panel):
         for sx in (box[0] + 14, box[2] - 14):
             for sy in (box[1] + 14, box[3] - 14):
-                screw(d, sx, sy, 4.6)
+                screw(img, sx, sy, 4.6)
     deck_scene(img, plate, v, {k for k, *_ in moving_parts(page)})
-    d = ImageDraw.Draw(img, "RGBA")
+    # the controls' shadows on the panel (the controls themselves are separate pictures)
+    cells = layout(page)
+    occ = Image.new("L", img.size, 0)
+    do = ImageDraw.Draw(occ)
+    for c in cells:
+        x, y = c["box"][:2]
+        if c["w"] == "knob":
+            cx, cy = knob_center(c)
+            do.ellipse((sc(cx - KNOB_RADIUS), sc(cy - KNOB_RADIUS), sc(cx + KNOB_RADIUS), sc(cy + KNOB_RADIUS)), fill=255)
+        elif c["w"] == "blank":
+            do.rounded_rectangle((sc(x + BLANK_BOX[0]), sc(y + BLANK_BOX[1]), sc(x + BLANK_BOX[2]), sc(y + BLANK_BOX[3])), sc(4), fill=120)
+        else:
+            for kx, ky in c.get("keys", [c.get("key")]):
+                do.rounded_rectangle((sc(kx), sc(ky), sc(kx + KEY_W), sc(ky + KEY_H)), sc(6), fill=200)
     if first:
         bx, by, bw, bh = BADGE
-        with blend(img) as dg:
-            dg.rectangle((sc(bx) + S, sc(by) + 2 * S, sc(bx + bw) + S, sc(by + bh) + 2 * S), fill=(0, 0, 0, 70))
+        do.rectangle((sc(bx), sc(by), sc(bx + bw), sc(by + bh)), fill=150)
+    cast(img, occ, sc(3), sc(5.5), sc(4.5), 0.44)
+    cast(img, occ, sc(0.8), sc(1.6), sc(1.8), 0.42)
+    d = ImageDraw.Draw(img, "RGBA")
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))       # everything engraved and paint-filled
+    dl = ImageDraw.Draw(layer, "RGBA")
+    if first:
         for b, (title, _) in enumerate(DECK_BLOCKS):
-            header(d, BLOCK_X[b], ROWS_1[0][0], BLOCK_W, title)
+            header(d, dl, BLOCK_X[b], ROWS_1[0][0], BLOCK_W, title)
         left = DECK_LEFT_KEYS
-        header(d, left[0], DECK_KEY_TITLE, left[2] + KEY_W - left[0], "MODE")
-        header(d, left[3], DECK_KEY_TITLE, left[5] + KEY_W - left[3], "STAGES")
-        header(d, BLOCK_X[1], DECK_KEY_TITLE, BLOCK_W, "STAGES")
-        text(d, (640, 596), "   \u203a   ".join(FLOW), ddin(11.5), MUTED, tracking=1.2)
+        header(d, dl, left[0], DECK_KEY_TITLE, left[2] + KEY_W - left[0], "MODE")
+        header(d, dl, left[3], DECK_KEY_TITLE, left[5] + KEY_W - left[3], "STAGES")
+        header(d, dl, BLOCK_X[1], DECK_KEY_TITLE, BLOCK_W, "STAGES")
+        text(dl, (640, 596), "   ›   ".join(FLOW), ddin(11.5), MUTED, tracking=1.2)
     else:
-        for b, (title, cells) in enumerate(page["blocks"]):
+        for b, (title, cells_) in enumerate(page["blocks"]):
             x, (hy, sy) = BLOCK_X[b % 2], ROWS_N[b // 2]
-            header(d, x, hy, BLOCK_W, title)
-            if cells == "flow":
-                flow_block(d, x, sy)
+            header(d, dl, x, hy, BLOCK_W, title)
+            if cells_ == "flow":
+                flow_block(dl, x, sy)
     if with_deco:
-        for c in layout(page):
+        for c in cells:
             if c["w"] == "knob":
                 cx, cy = knob_center(c)
-                scale_ring(d, cx, cy, c["kind"])
-                text(d, (cx, c["box"][1] + 121), c["cap"], ddin(15), CREAM, tracking=1.4, shadow=(0, 0, 0, 150))
+                scale_ring(dl, cx, cy, c["kind"])
+                text(dl, (cx, c["box"][1] + 121), c["cap"], ddin(15), CREAM, tracking=1.4)
+    engrave(img, layer)
     return img
 
 
