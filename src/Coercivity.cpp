@@ -198,6 +198,9 @@ public:
         dryWet_ = lastDryWet_ = get(kDryWet) / 100.0f;
         latency_ = constantLatency(sr);
         ctrlPos_ = 0;
+        // The framework calls reset() after a program or a saved state is loaded: have the screen
+        // drawn again once the next block has run, so the knobs show the new values.
+        tellHost_.store(true);
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -211,6 +214,7 @@ public:
         // started_ itself.
         started_.store(true);
         if (suspended_.load()) started_.store(false);
+        if (tellHost_.exchange(false)) redrawDue_.store(true, std::memory_order_relaxed);
 
         float* left = ctx.outputs[0];
         float* right = numOut > 1 ? ctx.outputs[1] : nullptr;
@@ -543,6 +547,7 @@ protected:
                 if (quitCv_.wait_for(lock, std::chrono::milliseconds(50), [this] { return quit_.load(); })) break;
             }
             if (!speaking()) continue;
+            if (redrawDue_.exchange(false, std::memory_order_relaxed)) unshown = true;   // a load: redraw it all
             if (knobMoved_.exchange(false, std::memory_order_relaxed)) knobLooks = 4;
             else if (knobLooks > 0) --knobLooks;
             const int reel = std::min((int)(visReel_.load(std::memory_order_relaxed) * (float)kReelFrames), kReelFrames - 1);
@@ -567,6 +572,8 @@ protected:
     float reelPos_ = 0.0f, msIn_ = 0.0f, msOut_ = 0.0f, blockSqIn_ = 0.0f, blockSqOut_ = 0.0f;
     std::atomic<float> visReel_{0.0f}, visIn_{0.0f}, visOut_{0.0f};
     std::atomic<bool> started_{false}, suspended_{false}, quit_{false}, knobMoved_{false};
+    std::atomic<bool> tellHost_{false};    // reset() ran (a load, or a resume): redraw after the next block
+    std::atomic<bool> redrawDue_{false};   // the helper asks the MPC to draw the screen again
     std::mutex quitMutex_;
     std::condition_variable quitCv_;
     std::thread notifier_;

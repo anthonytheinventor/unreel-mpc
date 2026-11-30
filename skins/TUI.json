@@ -6,7 +6,7 @@
             "importFiles": [],
             "localComponentDefinitions": [
                 {
-                    "key": "cvKey 136x150",
+                    "key": "cvKey 136x150 01x dim Degrade",
                     "value": {
                         "version": 2,
                         "actions": [
@@ -76,103 +76,8 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_on.png",
-                                        "offImage": "key_off.png",
-                                        "buttonId": 1,
-                                        "numButtonsInGroup": 1,
-                                        "handleName": "Data",
-                                        "gestureBehaviour": "Instant"
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 1,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "Always",
-                                    "boundsType": "Absolute",
-                                    "bounds": "23 23 90 78"
-                                }
-                            }
-                        ]
-                    }
-                },
-                {
-                    "key": "cvKey 136x150 dim Degrade",
-                    "value": {
-                        "version": 2,
-                        "actions": [
-                            {
-                                "version": 1,
-                                "onAction": "Mouse Down",
-                                "handler": "Q-Link",
-                                "handleName": "Data",
-                                "additionalData": ""
-                            },
-                            {
-                                "version": 1,
-                                "onAction": "Enter Pressed",
-                                "handler": "Show Overlay",
-                                "handleName": "Data",
-                                "additionalData": "menu overlay"
-                            }
-                        ],
-                        "backgroundData": {
-                            "version": 1,
-                            "focussed": {
-                                "version": 1,
-                                "colour": "00000000",
-                                "image": ""
-                            },
-                            "unfocussed": {
-                                "version": 1,
-                                "colour": "00000000",
-                                "image": ""
-                            }
-                        },
-                        "ignoreMousePresses": false,
-                        "disableCoarseDataWheel": false,
-                        "componentsData": [
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "focus",
-                                    "type": "Focus",
-                                    "data": {
-                                        "version": 1,
-                                        "backgroundColour": "14ffb23e",
-                                        "outlineColour": "ffffb23e",
-                                        "backgroundInset": 2.0,
-                                        "outlineThickness": 2.0
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 1,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "WhenFocussed",
-                                    "boundsType": "Absolute",
-                                    "bounds": "0 0 136 150"
-                                }
-                            },
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "key",
-                                    "type": "Button",
-                                    "data": {
-                                        "version": 2,
-                                        "onImage": "key_on.png",
-                                        "offImage": "key_off.png",
+                                        "onImage": "key_01x_on.png",
+                                        "offImage": "key_01x_off.png",
                                         "buttonId": 1,
                                         "numButtonsInGroup": 1,
                                         "handleName": "Data",
@@ -203,8 +108,8 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_on_dim.png",
-                                        "offImage": "key_off_dim.png",
+                                        "onImage": "key_01x_on_dim.png",
+                                        "offImage": "key_01x_off_dim.png",
                                         "buttonId": 1,
                                         "numButtonsInGroup": 1,
                                         "handleName": "Data",
@@ -231,7 +136,7 @@
                     }
                 },
                 {
-                    "key": "cvKey 136x150 dim Filters",
+                    "key": "cvKey 136x150 chew",
                     "value": {
                         "version": 2,
                         "actions": [
@@ -301,8 +206,578 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_on.png",
-                                        "offImage": "key_off.png",
+                                        "onImage": "key_chew_on.png",
+                                        "offImage": "key_chew_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x150 comp",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_comp_on.png",
+                                        "offImage": "key_comp_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x150 degrade",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_degrade_on.png",
+                                        "offImage": "key_degrade_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x150 filters",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_filters_on.png",
+                                        "offImage": "key_filters_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x150 loss",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_loss_on.png",
+                                        "offImage": "key_loss_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x150 makeup",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_makeup_on.png",
+                                        "offImage": "key_makeup_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x150 makeup dim Filters",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_makeup_on.png",
+                                        "offImage": "key_makeup_off.png",
                                         "buttonId": 1,
                                         "numButtonsInGroup": 1,
                                         "handleName": "Data",
@@ -333,8 +808,8 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_on_dim.png",
-                                        "offImage": "key_off_dim.png",
+                                        "onImage": "key_makeup_on_dim.png",
+                                        "offImage": "key_makeup_off_dim.png",
                                         "buttonId": 1,
                                         "numButtonsInGroup": 1,
                                         "handleName": "Data",
@@ -361,7 +836,292 @@
                     }
                 },
                 {
-                    "key": "cvKey 136x78",
+                    "key": "cvKey 136x150 midside",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_midside_on.png",
+                                        "offImage": "key_midside_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x150 tone",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_tone_on.png",
+                                        "offImage": "key_tone_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x150 wowflut",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 150"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_wowflut_on.png",
+                                        "offImage": "key_wowflut_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 23 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x78 chew",
                     "value": {
                         "version": 2,
                         "actions": [
@@ -431,8 +1191,8 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_on.png",
-                                        "offImage": "key_off.png",
+                                        "onImage": "key_chew_on.png",
+                                        "offImage": "key_chew_off.png",
                                         "buttonId": 1,
                                         "numButtonsInGroup": 1,
                                         "handleName": "Data",
@@ -456,7 +1216,292 @@
                     }
                 },
                 {
-                    "key": "cvKey 90x78",
+                    "key": "cvKey 136x78 comp",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 78"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_comp_on.png",
+                                        "offImage": "key_comp_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 0 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x78 degrade",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 78"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_degrade_on.png",
+                                        "offImage": "key_degrade_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 0 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 136x78 tone",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 136 78"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_tone_on.png",
+                                        "offImage": "key_tone_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "23 0 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 90x78 loss",
                     "value": {
                         "version": 2,
                         "actions": [
@@ -526,8 +1571,198 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_on.png",
-                                        "offImage": "key_off.png",
+                                        "onImage": "key_loss_on.png",
+                                        "offImage": "key_loss_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 90x78 tape",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 90 78"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_tape_on.png",
+                                        "offImage": "key_tape_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 1,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 90 78"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "cvKey 90x78 wowflut",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "14ffb23e",
+                                        "outlineColour": "ffffb23e",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 90 78"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "key",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_wowflut_on.png",
+                                        "offImage": "key_wowflut_off.png",
                                         "buttonId": 1,
                                         "numButtonsInGroup": 1,
                                         "handleName": "Data",
@@ -661,7 +1896,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -833,7 +2068,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -873,7 +2108,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -1048,7 +2283,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -1088,7 +2323,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -1263,7 +2498,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -1303,7 +2538,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -1478,7 +2713,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -1518,7 +2753,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -1693,7 +2928,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -1733,7 +2968,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -1908,7 +3143,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -1948,7 +3183,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -2123,7 +3358,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -2163,7 +3398,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -2338,7 +3573,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -2378,7 +3613,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -2519,7 +3754,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -2691,7 +3926,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -2731,7 +3966,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -2906,7 +4141,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ffeeede6",
@@ -2946,7 +4181,7 @@
                                             "font": {
                                                 "version": 1,
                                                 "name": "Roboto",
-                                                "style": "Medium",
+                                                "style": "Regular",
                                                 "height": 17.0
                                             },
                                             "colour": "ff717271",
@@ -3047,8 +4282,8 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_mode_on.png",
-                                        "offImage": "key_mode_off.png",
+                                        "onImage": "key_rk2_on.png",
+                                        "offImage": "key_rk2_off.png",
                                         "buttonId": 0,
                                         "numButtonsInGroup": 3,
                                         "handleName": "Data",
@@ -3076,8 +4311,8 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_mode_on.png",
-                                        "offImage": "key_mode_off.png",
+                                        "onImage": "key_rk4_on.png",
+                                        "offImage": "key_rk4_off.png",
                                         "buttonId": 1,
                                         "numButtonsInGroup": 3,
                                         "handleName": "Data",
@@ -3105,8 +4340,8 @@
                                     "type": "Button",
                                     "data": {
                                         "version": 2,
-                                        "onImage": "key_mode_on.png",
-                                        "offImage": "key_mode_off.png",
+                                        "onImage": "key_nr4_on.png",
+                                        "offImage": "key_nr4_off.png",
                                         "buttonId": 2,
                                         "numButtonsInGroup": 3,
                                         "handleName": "Data",
@@ -4040,7 +5275,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Tape",
-                                "type": "cvKey 90x78",
+                                "type": "cvKey 90x78 tape",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -4069,7 +5304,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Loss",
-                                "type": "cvKey 90x78",
+                                "type": "cvKey 90x78 loss",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -4098,7 +5333,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Wow/Flutter",
-                                "type": "cvKey 90x78",
+                                "type": "cvKey 90x78 wowflut",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -4127,7 +5362,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Tone",
-                                "type": "cvKey 136x78",
+                                "type": "cvKey 136x78 tone",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -4156,7 +5391,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Compression",
-                                "type": "cvKey 136x78",
+                                "type": "cvKey 136x78 comp",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -4185,7 +5420,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Chew",
-                                "type": "cvKey 136x78",
+                                "type": "cvKey 136x78 chew",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -4214,7 +5449,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Degrade",
-                                "type": "cvKey 136x78",
+                                "type": "cvKey 136x78 degrade",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -4236,949 +5471,6 @@
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
                                 "bounds": "1064 489 136 78"
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption RK2 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "RK2"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "80 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption RK2 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "RK2"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "80 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption RK2 2",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "RK2"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "80 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/2/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption RK4 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "RK4"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "171 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption RK4 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "RK4"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "171 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption RK4 2",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "RK4"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "171 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/2/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption NR4 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "NR4"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "262 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/2/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption NR4 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "NR4"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "262 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption NR4 2",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "NR4"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "262 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/3/Parameter 19"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption TAPE 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "TAPE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "353 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 15"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption TAPE 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "TAPE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "353 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 15"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption LOSS 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "LOSS"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "444 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 20"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption LOSS 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "LOSS"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "444 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 20"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption WOW/FLUT 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "WOW/FLUT"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "535 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 26"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption WOW/FLUT 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "WOW/FLUT"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "535 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 26"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption TONE 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "TONE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "681 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 7"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption TONE 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "TONE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "681 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 7"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption COMP 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "COMP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "817 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 11"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption COMP 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "COMP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "817 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 11"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption CHEW 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "CHEW"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "953 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 39"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption CHEW 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "CHEW"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "953 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 39"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption DEGRADE 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "DEGRADE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "1089 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 34"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption DEGRADE 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "DEGRADE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "1089 526 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 34"
-                                ]
                             }
                         }
                     ]
@@ -5588,7 +5880,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Wow/Flutter",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 wowflut",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -5791,7 +6083,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Chew",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 chew",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -5900,170 +6192,6 @@
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
                                 "bounds": "488 436 136 150"
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption WOW/FLUT 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "WOW/FLUT"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 26"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption WOW/FLUT 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "WOW/FLUT"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 26"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption CHEW 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "CHEW"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 39"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption CHEW 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "CHEW"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 39"
-                                ]
                             }
                         }
                     ]
@@ -6523,7 +6651,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Loss",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 loss",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -6697,7 +6825,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Degrade",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 degrade",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -6842,7 +6970,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Degrade 0.1x",
-                                "type": "cvKey 136x150 dim Degrade",
+                                "type": "cvKey 136x150 01x dim Degrade",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -6864,295 +6992,6 @@
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
                                 "bounds": "792 436 136 150"
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption LOSS 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "LOSS"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 20"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption LOSS 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "LOSS"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 20"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption DEGRADE 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "DEGRADE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 34"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption DEGRADE 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "DEGRADE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 34"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption 0.1X 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "0.1X"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "817 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 34",
-                                    "IndexedEnabling/1/2/Parameter 33"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption 0.1X 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "0.1X"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "817 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 34",
-                                    "IndexedEnabling/0/2/Parameter 33"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption 0.1X 2",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ff717271",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "0.1X"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "817 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 34"
-                                ]
                             }
                         }
                     ]
@@ -7561,7 +7400,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Input Filters",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 filters",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -7648,7 +7487,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Cut Makeup",
-                                "type": "cvKey 136x150 dim Filters",
+                                "type": "cvKey 136x150 makeup dim Filters",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -7677,7 +7516,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Tone",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 tone",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -7793,7 +7632,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Compression",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 comp",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -7909,7 +7748,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Mid/Side",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 midside",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -7967,7 +7806,7 @@
                             "componentData": {
                                 "version": 1,
                                 "name": "Stereo Makeup",
-                                "type": "cvKey 136x150",
+                                "type": "cvKey 136x150 makeup",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -7989,541 +7828,6 @@
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
                                 "bounds": "928 436 136 150"
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption FILTERS 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "FILTERS"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 3"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption FILTERS 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "FILTERS"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 3"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption MAKEUP 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "MAKEUP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "513 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 3",
-                                    "IndexedEnabling/1/2/Parameter 6"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption MAKEUP 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "MAKEUP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "513 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 3",
-                                    "IndexedEnabling/0/2/Parameter 6"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption MAKEUP 2",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ff717271",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "MAKEUP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "513 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 3"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption TONE 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "TONE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "681 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 7"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption TONE 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "TONE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "681 308 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 7"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption COMP 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "COMP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 11"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption COMP 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "COMP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "105 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 11"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption MID/SIDE 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "MID/SIDE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "681 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 43"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption MID/SIDE 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "MID/SIDE"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "681 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 43"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption MAKEUP 0",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffeeede6",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "MAKEUP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "953 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/1/2/Parameter 45"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "caption MAKEUP 1",
-                                "type": "Label",
-                                "data": {
-                                    "version": 1,
-                                    "textStyle": {
-                                        "version": 1,
-                                        "font": {
-                                            "version": 1,
-                                            "name": "Roboto",
-                                            "style": "Bold",
-                                            "height": 14.5
-                                        },
-                                        "colour": "ffb2b5b8",
-                                        "justification": "horizontallyCentred verticallyCentred",
-                                        "case": "Original"
-                                    },
-                                    "type": "Text",
-                                    "handleName": "Invalid",
-                                    "text": "MAKEUP"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "953 496 86 26",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 45"
-                                ]
                             }
                         }
                     ]

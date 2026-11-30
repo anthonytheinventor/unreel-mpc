@@ -24,9 +24,12 @@ and to the right, and seeded procedural textures (brushed aluminum, powder coat,
 No picture comes from outside this script.
 
 The MPC draws live text only in Titillium Web, Roboto or Nexa, so the engraved lettering (block
-titles, knob captions, scale numerals, the badge) is baked into the pictures in D-DIN (Datto,
-SIL Open Font License 1.1; the font files and the license are in tools/fonts/). Value read-outs
-and key captions are live text in Roboto.
+titles, knob captions, scale numerals, the badge, every key's caption) is baked into the pictures
+in D-DIN (Datto, SIL Open Font License 1.1; the font files and the license are in tools/fonts/).
+Each key has its own pictures with its caption printed on the cap. The value read-outs are the
+only live text: Value labels in Roboto Regular. The skin uses only constructs proven on an MPC
+One+ (3.10.1) by the VHS Vibes, French 36 and CHIMERA MPC skins: no fixed-text labels, no
+Max[...] / Min[...] handles.
 
 Moving parts follow display-only parameters the plugin updates (see notifierMain in
 src/Coercivity.cpp):
@@ -177,7 +180,7 @@ def K(pid, caption, kind="uni"):
 
 
 def B(pid, caption):
-    """A lamp key (an on/off switch); the caption is live text on the key."""
+    """A lamp key (an on/off switch); the caption is printed on the key's pictures."""
     return {"w": "key", "pid": pid, "cap": caption}
 
 
@@ -1134,9 +1137,45 @@ def faded(im):
     return im
 
 
-def key_image(on, lamp=AMBER, q=4):
+KEY_CAPTION_Y = 50                  # a caption's center line inside a key's picture (final px)
+KEY_CAPTION_MAX = KEY_W - 16        # the widest a caption may be
+KEY_CAPTION_PX = 15.0               # its size, unless it has to shrink to fit
+_key_fonts = {}
+
+
+def key_font(px, q):
+    key = (px, q)
+    if key not in _key_fonts:
+        _key_fonts[key] = ImageFont.truetype(os.path.join(FONT_DIR, "D-DIN-Bold.ttf"), int(round(px * q)))
+    return _key_fonts[key]
+
+
+def key_caption(size, caption, color, dif, q):
+    """A key's legend, paint-filled into the cap (an RGBA layer in drawing px at q x): D-DIN Bold,
+    shrunk in half-pixel steps until it fits the cap. The paint takes a little of the cap's shading."""
+    track = 0.7
+    px = KEY_CAPTION_PX
+    probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+    while px > 9.0:
+        f = key_font(px, q)
+        widths = [probe.textlength(ch, font=f) for ch in caption]
+        if (sum(widths) + track * q * (len(caption) - 1)) / q <= KEY_CAPTION_MAX:
+            break
+        px -= 0.5
+    m = Image.new("L", size, 0)
+    d = ImageDraw.Draw(m)
+    x = (KEY_PAD[0] + KEY_W / 2) * q - (sum(widths) + track * q * (len(caption) - 1)) / 2
+    for ch, wch in zip(caption, widths):
+        d.text((x, KEY_CAPTION_Y * q), ch, font=f, fill=255, anchor="lm")
+        x += wch + track * q
+    paint = np.clip(0.86 + 0.14 * dif, 0.78, 1.04)
+    return rgba(np.array(color, float)[None, None, :] * paint[:, :, None], as_arr(m))
+
+
+def key_image(on, lamp=AMBER, caption=None, color=CREAM, q=4):
     """A transport-style key: a molded dark cap with a lamp lens let into it along the top. Lit, the
-    lens is hottest in the middle and its light spills onto the cap. The caption is live text."""
+    lens is hottest in the middle and its light spills onto the cap. The caption is printed into the
+    cap below the lens (in the picture, so the MPC needs no live text for it)."""
     px, py = KEY_PAD
     n = (KEY_IMG[0] * q, KEY_IMG[1] * q)
     x0, y0, x1, y1 = px * q, py * q, (px + KEY_W) * q, (py + KEY_H) * q
@@ -1172,7 +1211,42 @@ def key_image(on, lamp=AMBER, q=4):
         lens = off * (1.0 - 0.55 * shadow)[:, :, None] * 0.9 + (26.0 * streak * (1.0 - 0.5 * shadow))[:, :, None]
     rgb = rgb * (1.0 - L)[:, :, None] + lens * L[:, :, None]
     img.alpha_composite(rgba(rgb, A))
+    if caption:
+        engrave(img, key_caption(n, caption, color, dif, q), depth=max(1, q // 2))
     return img.resize(KEY_IMG, Image.LANCZOS)
+
+
+def key_slug(caption):
+    """A caption as a file-name part: WOW/FLUT -> wowflut, 0.1X -> 01x."""
+    return re.sub(r"[^a-z0-9]", "", caption.lower())
+
+
+def key_file(caption, state):
+    """A key's picture. state: on, off, on_dim or off_dim."""
+    return "key_%s_%s.png" % (key_slug(caption), state)
+
+
+def key_pictures():
+    """Every key's pictures, the caption printed on each: on (cream legend) and off (grey legend);
+    where the key belongs to a stage, on_dim and off_dim too (the lit look at DIM_LEVEL, so the
+    legend reads in DIM_TEXT either way). The Mode keys: one white-lamp pair per choice."""
+    keys = {}
+    for page in PAGES:
+        for c in layout(page):
+            if c["w"] == "key":
+                keys[c["cap"]] = keys.get(c["cap"], False) or c["pid"] in GOVERNOR
+    images = {}
+    for cap in sorted(keys):
+        on = key_image(True, caption=cap)
+        images[key_file(cap, "on")] = on
+        images[key_file(cap, "off")] = key_image(False, caption=cap, color=CAPTION_OFF)
+        if keys[cap]:
+            images[key_file(cap, "on_dim")] = faded(on)
+            images[key_file(cap, "off_dim")] = faded(key_image(False, caption=cap))
+    for cap in MODE_CHOICES:
+        images[key_file(cap, "on")] = key_image(True, WHITE_LAMP, caption=cap)
+        images[key_file(cap, "off")] = key_image(False, WHITE_LAMP, caption=cap, color=CAPTION_OFF)
+    return images
 
 
 BLANK_BOX = (34, 30, CELL - 34, 96)     # the blanking plate inside a slot
@@ -1394,16 +1468,15 @@ def on_handle(pid, on=True, steps=2, step=None):
     return "IndexedEnabling/%d/%d/Parameter %d" % (step if step is not None else (1 if on else 0), steps, pid)
 
 
-def label_data(label_type, color, height, style="Regular", text_=None):
-    pairs = [("version", 1),
-             ("textStyle", G.obj(("version", 1),
-                                 ("font", G.obj(("version", 1), ("name", "Roboto"), ("style", style), ("height", float(height)))),
-                                 ("colour", color), ("justification", "horizontallyCentred verticallyCentred"),
-                                 ("case", "Original"))),
-             ("type", label_type), ("handleName", "Data" if label_type != "Text" else "Invalid")]
-    if text_ is not None:
-        pairs.append(("text", text_))
-    return G.Obj(pairs)
+def value_label_data(color, height):
+    """A live read-out: a Value label bound to Data, in Roboto Regular (the style the MPC draws
+    for "Medium" too; Regular is the one the proven skins use)."""
+    return G.obj(("version", 1),
+                 ("textStyle", G.obj(("version", 1),
+                                     ("font", G.obj(("version", 1), ("name", "Roboto"), ("style", "Regular"), ("height", float(height)))),
+                                     ("colour", color), ("justification", "horizontallyCentred verticallyCentred"),
+                                     ("case", "Original"))),
+                 ("type", "Value"), ("handleName", "Data"))
 
 
 def focus_entry(w, h):
@@ -1436,53 +1509,29 @@ def knob_def(bipolar, switch=None):
         children.append(G.entry("knob" + suffix, "Knob", G.knob_filmstrip_data(strip, KNOB_FRAMES), kb, "No", "Show", "Always",
                                 invalidating=inv))
     for suffix, _, color, inv in looks:
-        children.append(G.entry("value" + suffix, "Label", label_data("Value", argb(color), 17.0, "Medium"), vb,
+        children.append(G.entry("value" + suffix, "Label", value_label_data(argb(color), 17.0), vb,
                                 "No", "Show", "Always", invalidating=inv))
     return G.component_definition(G.control_actions("knob overlay bipolar" if bipolar else "knob overlay"), children, "00000000")
 
 
-def key_def(w, h, bx, switch=None):
-    """A lamp key slot (w x h) with its button at x bx: lit while the parameter is on. With a stage
-    switch, a faded pair of pictures while that is off."""
+def key_def(w, h, bx, caption, switch=None):
+    """A lamp key slot (w x h) with its button at x bx: lit while the parameter is on, its caption
+    printed in its pictures. With a stage switch, a faded pair of pictures while that is off."""
     children = [focus_entry(w, h)]
     looks = [("", "", None)] if switch is None else [("", "", [on_handle(switch)]), (" dim", "_dim", [on_handle(switch, False)])]
     by = (h - KEY_IMG[1]) // 2 if h < SLOT_H else KEY_IN_SLOT[1] - KEY_PAD[1]
     for suffix, f, inv in looks:
-        children.append(G.entry("key" + suffix, "Button", G.button_data("key_on%s.png" % f, "key_off%s.png" % f, 1, 1),
+        children.append(G.entry("key" + suffix, "Button", G.button_data(key_file(caption, "on" + f), key_file(caption, "off" + f), 1, 1),
                                 "%d %d %d %d" % ((bx, by) + KEY_IMG), "No", "Show", "Always", invalidating=inv))
     return G.component_definition(G.control_actions("menu overlay", double_click=False), children, "00000000")
 
 
 def mode_def(w, h):
     children = [focus_entry(w, h)]
-    for i in range(len(MODE_CHOICES)):
-        children.append(G.entry("mode %d" % i, "Button", G.button_data("key_mode_on.png", "key_mode_off.png", i, len(MODE_CHOICES)),
+    for i, cap in enumerate(MODE_CHOICES):
+        children.append(G.entry("mode %d" % i, "Button", G.button_data(key_file(cap, "on"), key_file(cap, "off"), i, len(MODE_CHOICES)),
                                 "%d 0 %d %d" % ((91 * i,) + KEY_IMG), "No", "Show", "Always"))
     return G.component_definition(G.control_actions("menu overlay", double_click=False), children, "00000000")
-
-
-def caption_entries(name, text_, box, states):
-    """A key's live caption: one label per state, each valid only in its state (states: [(color,
-    handles)]), so the caption is bright while the key is on."""
-    out = []
-    for k, (color, inv) in enumerate(states):
-        out.append(G.entry("%s %d" % (name, k), "Label", label_data("Text", argb(color), 14.5, "Bold", text_),
-                           "%d %d %d %d" % box, "No", "Show", "Always", invalidating=inv))
-    return out
-
-
-def key_caption_states(pid):
-    sw = GOVERNOR.get(pid)
-    if sw is None:
-        return [(CREAM, [on_handle(pid)]), (CAPTION_OFF, [on_handle(pid, False)])]
-    return [(CREAM, [on_handle(sw), on_handle(pid)]), (CAPTION_OFF, [on_handle(sw), on_handle(pid, False)]),
-            (DIM_TEXT, [on_handle(sw, False)])]
-
-
-def mode_caption_states(i):
-    n = len(MODE_CHOICES)
-    others = [s for s in range(n) if s != i]
-    return [(CREAM, [on_handle(P_MODE, steps=n, step=i)])] + [(CAPTION_OFF, [on_handle(P_MODE, steps=n, step=s)]) for s in others]
 
 
 _strip_names = {}
@@ -1523,7 +1572,6 @@ def build_tui():
             if c["w"] == "knob" and c["pid"] in GOVERNOR:
                 children.append(image_entry("dim %d" % c["pid"], dim_file(page, c), dim_box(c),
                                             invalidating=[on_handle(GOVERNOR[c["pid"]], False)]))
-        labels = []
         for c in cells:
             if c["w"] == "blank":
                 continue
@@ -1538,18 +1586,12 @@ def build_tui():
             elif c["w"] == "mode":
                 dname = "cvMode"
                 defs.setdefault(dname, mode_def(w, h))
-                for i, (kx, ky) in enumerate(c["keys"]):
-                    labels += caption_entries("caption %s" % MODE_CHOICES[i], MODE_CHOICES[i], (kx, ky + 34, KEY_W, 26),
-                                              mode_caption_states(i))
             else:
                 bx = c["key"][0] - KEY_PAD[0] - x
-                dname = "cvKey %dx%d" % (w, h) + (" dim %s" % STAGES[sw][0] if sw is not None else "")
-                defs.setdefault(dname, key_def(w, h, bx, sw))
-                kx, ky = c["key"]
-                labels += caption_entries("caption %s" % c["cap"], c["cap"], (kx, ky + 34, KEY_W, 26), key_caption_states(pid))
+                dname = "cvKey %dx%d %s" % (w, h, key_slug(c["cap"])) + (" dim %s" % STAGES[sw][0] if sw is not None else "")
+                defs.setdefault(dname, key_def(w, h, bx, c["cap"], sw))
             children.append(G.entry(PARAM_NAMES[pid], dname, G.obj(("version", 1), ("handleName", "Data")), "%d %d %d %d" % c["box"],
                                     "Yes", "Hide", "Always", remap=[("Data", "Parameter %d" % pid)]))
-        children += labels
         rects = list(RECTS_1 if first else RECTS_N)
         groups_used = {c["group"] for c in cells if c["w"] != "blank"}
         rects = [r if g in groups_used else "0 0 0 0" for g, r in enumerate(rects)]
@@ -1635,7 +1677,7 @@ def compose(page, images, params, values=None, frames=None):
         elif c["w"] == "knob" and c["pid"] in GOVERNOR and not on(GOVERNOR[c["pid"]]):
             img.alpha_composite(images[dim_file(page, c)].convert("RGBA"), dim_box(c)[:2])
     d = ImageDraw.Draw(img)
-    vf, kf = preview_font(17, "Medium"), preview_font(15, "Bold")
+    vf = preview_font(17, "Regular")
     for c in cells:
         if c["w"] == "blank":
             continue
@@ -1653,12 +1695,10 @@ def compose(page, images, params, values=None, frames=None):
         elif c["w"] == "mode":
             cur = int(round(val(pid) * (len(MODE_CHOICES) - 1)))
             for i, (kx, ky) in enumerate(c["keys"]):
-                img.alpha_composite(images["key_mode_on.png" if i == cur else "key_mode_off.png"], (kx - KEY_PAD[0], ky - KEY_PAD[1]))
-                d.text((kx + KEY_W / 2, ky + 47), MODE_CHOICES[i], font=kf, fill=CREAM if i == cur else CAPTION_OFF, anchor="mm")
+                img.alpha_composite(images[key_file(MODE_CHOICES[i], "on" if i == cur else "off")], (kx - KEY_PAD[0], ky - KEY_PAD[1]))
         else:
             kx, ky = c["key"]
-            img.alpha_composite(images["key_%s%s.png" % ("on" if on(pid) else "off", "_dim" if dim else "")], (kx - KEY_PAD[0], ky - KEY_PAD[1]))
-            d.text((kx + KEY_W / 2, ky + 47), c["cap"], font=kf, fill=DIM_TEXT if dim else CREAM if on(pid) else CAPTION_OFF, anchor="mm")
+            img.alpha_composite(images[key_file(c["cap"], ("on" if on(pid) else "off") + ("_dim" if dim else ""))], (kx - KEY_PAD[0], ky - KEY_PAD[1]))
     return img.convert("RGB")
 
 
@@ -1726,12 +1766,7 @@ def main():
     knob = stack([knob_frame(k / (KNOB_FRAMES - 1)) for k in range(KNOB_FRAMES)])
     images["knob.png"] = knob
     images["knob_dim.png"] = faded(knob)
-    images["key_on.png"] = key_image(True)
-    images["key_off.png"] = key_image(False)
-    images["key_on_dim.png"] = faded(images["key_on.png"])
-    images["key_off_dim.png"] = faded(images["key_off.png"])
-    images["key_mode_on.png"] = key_image(True, WHITE_LAMP)
-    images["key_mode_off.png"] = key_image(False, WHITE_LAMP)
+    images.update(key_pictures())
     images["blank.png"] = blank_plate()
     images["nameplate.png"] = nameplate()
 
