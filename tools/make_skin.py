@@ -220,7 +220,7 @@ def speed_norm(ips):
 # The PLAY head's lean: Azimuth runs -75 .. +75 degrees; the head is drawn leaning by that angle
 # times HEAD_LEAN, in HEAD_FRAMES steps (odd, so the middle frame is upright).
 AZIMUTH_RANGE = 75.0
-HEAD_LEAN = 1.0
+HEAD_LEAN = 0.2   # +-15 degrees at the ends: visible, still a head (2026-11-30)
 HEAD_FRAMES = 31
 
 
