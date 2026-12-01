@@ -625,8 +625,16 @@ def tangent(c1, r1, c2, r2):
 # --------------------------------------------------------------------------------------------
 # The machine. Scene coordinates are page 1's; a View maps them onto a page's deck plate.
 # --------------------------------------------------------------------------------------------
-REEL_L, REEL_R, REEL_RAD = (196, 134), (1084, 134), 112
-PACK_L, PACK_R = 94, 62
+# The reels are 291 px across (130 % of the first design's 224) and stand out past the plate's
+# edges: on page 1 they are drawn in front of the plate's edge, its corner screws and the top of
+# the console panel (y 3.5 to 294.5: above the knob slots at y 300 and clear of OUTPUT's center
+# mark at y 295), never over a control.
+REEL_L, REEL_R, REEL_RAD = (166, 149), (1114, 149), 145.5
+# The tape packs. The reels turn counterclockwise in play, so the tape leaves the supply pack
+# (left) from its underside and must reach the left guide from above its lower edge to wrap it;
+# with the reel's center 77 px above the guide that holds the pack's radius under about 89. Both
+# packs sit just inside that, the tape wrapping each guide by 1 to 3 degrees.
+PACK_L, PACK_R = 84, 81
 ROLL_L, ROLL_R, ROLL_RAD = (352, 226), (928, 226), 13
 TAPE_Y = 240
 HEADS = [(572, "ERASE"), (640, "RECORD"), (708, "PLAY")]
@@ -861,9 +869,18 @@ def head_frame(v, lean):
     return down(out)
 
 
-def visible(box, plate):
-    """box (x0, y0, x1, y1) clipped to the plate's inside, or None if nothing of it shows."""
-    ix0, iy0, ix1, iy1 = plate_inner(plate)
+def reel_area(plate, free):
+    """Where a reel may show: the whole tab area on page 1 (free), else the plate's inside."""
+    return (0, 0, W, H) if free else plate_inner(plate)
+
+
+def reel_clip(size, plate, free):
+    return Image.new("L", size, 255) if free else plate_clip(size, plate)
+
+
+def visible(box, plate, area=None):
+    """box (x0, y0, x1, y1) clipped to the plate's inside (or to area), or None if nothing of it shows."""
+    ix0, iy0, ix1, iy1 = area or plate_inner(plate)
     b = (max(box[0], ix0), max(box[1], iy0), min(box[2], ix1), min(box[3], iy1))
     return b if b[0] < b[2] and b[1] < b[3] else None
 
@@ -917,9 +934,42 @@ def capstan(full, cx, cy, R):
     full.alpha_composite(rgba(np.full(r.shape + (3,), 255.0), 0.8 * hot * np.clip(R - r, 0, 1)), (cx - R, cy - R))
 
 
-def deck_scene(img, plate, v, moving):
-    """Draws the machine onto img (drawing px), clipped to the plate. moving: which of the moving
-    parts have their own film strips (and so are left out here): 'reels', 'meters', 'head'."""
+def reel_underside(img, plate, v, free, panel):
+    """What lies under the reels: each reel's cast shadow on whatever is below it, and the tape
+    pack seen through its windows. On page 1 (free) the reels stand out past the plate, so the
+    shadow falls on the plate, the console panel and, between and around them, on the ground,
+    which lies lower: there it is thrown farther and spreads more. Elsewhere it is cut by the plate."""
+    R = v.K(REEL_RAD)
+    discs = Image.new("L", img.size, 0)
+    for cx, cy in (REEL_L, REEL_R):
+        ImageDraw.Draw(discs).ellipse((v.X(cx) - R, v.Y(cy) - R, v.X(cx) + R, v.Y(cy) + R), fill=255)
+    near = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    cast(near, discs, v.K(4), v.K(7), v.K(6), 0.46)
+    cast(near, discs, v.K(1), v.K(2), v.K(2), 0.42)
+    far = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    cast(far, discs, v.K(6.5), v.K(11), v.K(9), 0.50)
+    surface = plate_clip(img.size, plate)
+    if free:
+        surface = ImageChops.lighter(surface, plate_clip(img.size, panel))
+    m = as_arr(surface)
+    a = as_arr(near.getchannel("A")) * m + as_arr(far.getchannel("A")) * (1.0 - m)
+    # under a reel the deck shows through the windows: pack_disc shades it there
+    lit = Image.new("L", img.size, 255)
+    for cx, cy in (REEL_L, REEL_R):
+        r = R * 0.9
+        ImageDraw.Draw(lit).ellipse((v.X(cx) - r, v.Y(cy) - r, v.X(cx) + r, v.Y(cy) + r), fill=0)
+    layer = rgba(np.zeros(a.shape + (3,)), a * as_arr(lit))
+    for (cx, cy), pr in ((REEL_L, PACK_L), (REEL_R, PACK_R)):
+        layer.alpha_composite(pack_disc(R, v.K(pr)), (v.X(cx) - R, v.Y(cy) - R))
+    layer.putalpha(ImageChops.multiply(layer.getchannel("A"), reel_clip(img.size, plate, free)))
+    img.alpha_composite(layer)
+
+
+def deck_scene(img, plate, v, moving, free=False, panel=None):
+    """Draws the machine onto img (drawing px), clipped to the plate (the reels' underside to the
+    tab area on page 1, free). moving: which of the moving parts have their own film strips (and
+    so are left out here): 'reels', 'meters', 'head'."""
+    reel_underside(img, plate, v, free, panel)
     full = Image.new("RGBA", img.size, (0, 0, 0, 0))
     tw = max(3, v.K(3.0))
     hx0, hy0, hx1, hy1 = HOUSING
@@ -933,7 +983,7 @@ def deck_scene(img, plate, v, moving):
     low = Image.new("L", img.size, 0)
     thin = Image.new("L", img.size, 0)
     dt, dl, dn = ImageDraw.Draw(tall), ImageDraw.Draw(low), ImageDraw.Draw(thin)
-    for (cx, cy), r in ((REEL_L, REEL_RAD), (REEL_R, REEL_RAD), (ROLL_L, ROLL_RAD), (ROLL_R, ROLL_RAD), (PINCH, PINCH_RAD)):
+    for (cx, cy), r in ((ROLL_L, ROLL_RAD), (ROLL_R, ROLL_RAD), (PINCH, PINCH_RAD)):
         dt.ellipse((v.X(cx) - v.K(r), v.Y(cy) - v.K(r), v.X(cx) + v.K(r), v.Y(cy) + v.K(r)), fill=255)
     dt.rounded_rectangle((v.X(hx0), v.Y(hy0), v.X(hx1), v.Y(hy1)), v.K(5), fill=255)
     dl.ellipse((v.X(CAPSTAN[0]) - v.K(6.5), v.Y(CAPSTAN[1]) - v.K(6.5), v.X(CAPSTAN[0]) + v.K(6.5), v.Y(CAPSTAN[1]) + v.K(6.5)), fill=255)
@@ -945,7 +995,7 @@ def deck_scene(img, plate, v, moving):
     cast(full, tall, v.K(1), v.K(2), v.K(2), 0.42)
     cast(full, low, v.K(1.2), v.K(2.2), v.K(2.2), 0.55)
     cast(full, thin, v.K(1.5), v.K(3.5), v.K(1.6), 0.42)
-    # under a reel the deck shows through the windows: pack_disc shades it there
+    # under a reel the deck shows through the windows: reel_underside has shaded it there
     lit = Image.new("L", img.size, 255)
     for cx, cy in (REEL_L, REEL_R):
         r = v.K(REEL_RAD) * 0.9
@@ -953,17 +1003,27 @@ def deck_scene(img, plate, v, moving):
     full.putalpha(ImageChops.multiply(full.getchannel("A"), lit))
     d = ImageDraw.Draw(full, "RGBA")
 
-    def tape_line(p, q):
-        """Tape, seen edge on: dark oxide brown with a thin line of sheen along its upper edge."""
-        d.line((v.X(p[0]), v.Y(p[1]), v.X(q[0]), v.Y(q[1])), fill=blend_col(TAPE, (0, 0, 0), 0.25) + (255,), width=tw)
-        d.line((v.X(p[0]), v.Y(p[1]) - tw // 4, v.X(q[0]), v.Y(q[1]) - tw // 4), fill=(96, 70, 56, 255), width=max(1, tw // 3))
-        d.line((v.X(p[0]), v.Y(p[1]) - tw // 3, v.X(q[0]), v.Y(q[1]) - tw // 3), fill=(168, 146, 130, 200), width=max(1, tw // 6))
+    def tape_line(p, q, aa=1):
+        """Tape, seen edge on: dark oxide brown with a thin line of sheen along its upper edge.
+        aa > 1 draws it that many times finer and scales it down: a run that is nearly level
+        then reads as one smooth line instead of a staircase."""
+        lines = ((0, blend_col(TAPE, (0, 0, 0), 0.25) + (255,), tw), (tw // 4, (96, 70, 56, 255), max(1, tw // 3)),
+                 (tw // 3, (168, 146, 130, 200), max(1, tw // 6)))
+        if aa == 1:
+            for off, fill, width in lines:
+                d.line((v.X(p[0]), v.Y(p[1]) - off, v.X(q[0]), v.Y(q[1]) - off), fill=fill, width=width)
+            return
+        x0, y0, x1, y1 = v.x1(p[0]) * S, v.y1(p[1]) * S, v.x1(q[0]) * S, v.y1(q[1]) * S
+        bx0, by0 = int(math.floor(min(x0, x1))) - 2 * tw, int(math.floor(min(y0, y1))) - 2 * tw
+        bx1, by1 = int(math.ceil(max(x0, x1))) + 2 * tw, int(math.ceil(max(y0, y1))) + 2 * tw
+        lay = Image.new("RGBA", ((bx1 - bx0) * aa, (by1 - by0) * aa), (0, 0, 0, 0))
+        dd = ImageDraw.Draw(lay, "RGBA")
+        for off, fill, width in lines:
+            dd.line(((x0 - bx0) * aa, (y0 - off - by0) * aa, (x1 - bx0) * aa, (y1 - off - by0) * aa), fill=fill, width=width * aa)
+        full.alpha_composite(lay.resize((bx1 - bx0, by1 - by0), Image.BOX), (bx0, by0))
 
-    for (cx, cy), pr in ((REEL_L, PACK_L), (REEL_R, PACK_R)):
-        R = v.K(REEL_RAD)
-        full.alpha_composite(pack_disc(R, v.K(pr)), (v.X(cx) - R, v.Y(cy) - R))
-    tape_line(*tape_runs[0])
-    tape_line(*tape_runs[1])
+    tape_line(*tape_runs[0], aa=4)
+    tape_line(*tape_runs[1], aa=4)
     if "reels" not in moving:
         for (cx, cy) in (REEL_L, REEL_R):
             R = v.K(REEL_RAD)
@@ -1010,16 +1070,16 @@ def top_of_heads():
     return HOUSING[3] - 16
 
 
-def reel_frames(v, plate, center, k_frames):
-    """The film strip frames of one reel as seen on a plate: [(RGBA frame)], and the box (final px)."""
-    R1 = REEL_RAD * v.k
+def reel_frames(v, plate, center, box, k_frames, free=False):
+    """The film strip frames of one reel (or the piece of it in box, final px) as seen on a plate
+    (on page 1, free, in front of it): [RGBA frame]. The whole visible reel is drawn and scaled
+    down, then cut to box, so the pieces of a split reel meet exactly."""
     cx, cy = v.x1(center[0]), v.y1(center[1])
-    box = visible((int(round(cx - R1)), int(round(cy - R1)), int(round(cx + R1)), int(round(cy + R1))), plate)
-    if box is None:
-        return None, None
-    x0, y0, x1, y1 = box
+    R1 = REEL_RAD * v.k
+    x0, y0, x1, y1 = visible((math.floor(cx - R1), math.floor(cy - R1), math.ceil(cx + R1), math.ceil(cy + R1)), plate, reel_area(plate, free))
+    cut = (box[0] - x0, box[1] - y0, box[2] - x0, box[3] - y0)
     R = v.K(REEL_RAD)
-    clip = plate_clip((sc(W), sc(H)), plate).crop((sc(x0), sc(y0), sc(x1), sc(y1)))
+    clip = reel_clip((sc(W), sc(H)), plate, free).crop((sc(x0), sc(y0), sc(x1), sc(y1)))
     frames = []
     for k in range(k_frames):
         top = reel_top(R, -REEL_STEP * k)       # counterclockwise as the frames advance
@@ -1027,8 +1087,25 @@ def reel_frames(v, plate, center, k_frames):
         can.alpha_composite(top.crop((sc(x0) - (sc(cx) - R), sc(y0) - (sc(cy) - R),
                                       sc(x1) - (sc(cx) - R), sc(y1) - (sc(cy) - R))))
         can.putalpha(ImageChops.multiply(can.getchannel("A"), clip))
-        frames.append(down(can))
-    return frames, box
+        frames.append(down(can).crop(cut))
+    return frames
+
+
+def reel_pieces(box, cx, cy, R1, rects):
+    """A page 1 reel's film strip box split where a Q-Link rectangle's top edge crosses it, so no
+    rectangle cuts through a picture: the reel above that edge, and the rim below it, which the
+    rectangle encloses. [(piece name, box)], final px."""
+    for r in rects:
+        rx, ry, rw, rh = (int(t) for t in r.split())
+        if not (box[0] < rx + rw and rx < box[2] and box[1] < ry + rh and ry < box[3]):
+            continue
+        dy = ry - cy
+        half = math.sqrt(max(0.0, R1 * R1 - dy * dy)) if dy > 0 else R1
+        rim = (max(box[0], math.floor(cx - half) - 1), ry, min(box[2], math.ceil(cx + half) + 1), box[3])
+        if not (ry > box[1] and rim[0] >= rx and rim[2] <= rx + rw and rim[3] <= ry + rh):
+            sys.exit("make_skin: a reel crosses Q-Link rectangle %s in a way the skin cannot split" % r)
+        return [("", (box[0], box[1], box[2], ry)), ("rim", rim)]
+    return [("", box)]
 
 
 def stack(frames):
@@ -1379,11 +1456,17 @@ def moving_parts(page):
     for center in (REEL_L, REEL_R):
         R1 = REEL_RAD * v.k
         cx, cy = v.x1(center[0]), v.y1(center[1])
-        full = (int(round(cx - R1)), int(round(cy - R1)), int(round(cx + R1)), int(round(cy + R1)))
-        box = visible(full, plate)
+        full = (math.floor(cx - R1), math.floor(cy - R1), math.ceil(cx + R1), math.ceil(cy + R1))
+        box = visible(full, plate, reel_area(plate, page["view"] is None))
         if box:
-            rel = (box[0] - full[0], box[1] - full[1], box[2] - full[0], box[3] - full[1])
-            parts.append(("reels", ("reel", v.k, rel), box, P_REEL, center))
+            for c in layout(page):
+                x, y, w, h = c["box"]
+                if box[0] < x + w and x < box[2] and box[1] < y + h and y < box[3]:
+                    sys.exit("make_skin: a reel overlaps a control's box on the %s page" % page["name"])
+            rects = RECTS_1 if page["view"] is None else RECTS_N
+            for piece, pbox in reel_pieces(box, cx, cy, R1, rects):
+                rel = (pbox[0] - full[0], pbox[1] - full[1], pbox[2] - full[0], pbox[3] - full[1])
+                parts.append(("reels", ("reel", v.k, rel, piece), pbox, P_REEL, center))
     for center, _, pid in METERS:
         face = meter_face(v, center)
         box = visible(face, plate)
@@ -1414,7 +1497,6 @@ def draw_page(page, with_deco=True):
         for sx in (box[0] + 14, box[2] - 14):
             for sy in (box[1] + 14, box[3] - 14):
                 screw(img, sx, sy, 4.6)
-    deck_scene(img, plate, v, {k for k, *_ in moving_parts(page)})
     # the controls' shadows on the panel (the controls themselves are separate pictures)
     cells = layout(page)
     occ = Image.new("L", img.size, 0)
@@ -1458,6 +1540,8 @@ def draw_page(page, with_deco=True):
                 scale_ring(dl, cx, cy, c["kind"])
                 text(dl, (cx, c["box"][1] + 121), c["cap"], ddin(15), CREAM, tracking=1.4)
     engrave(img, layer)
+    # the machine last: on page 1 the reels stand in front of the panel's top edge and titles
+    deck_scene(img, plate, v, {k for k, *_ in moving_parts(page)}, free=first, panel=panel)
     return img
 
 
@@ -1539,13 +1623,17 @@ _strip_names = {}
 
 def strip_file(key):
     """A moving part's film strip: named after the first page it is seen on (several pages may share
-    one, when the part is the same size and equally cut by the plate)."""
+    one, when the part is the same size and equally cut by the plate) and, for a reel's rim cut
+    off below a Q-Link rectangle's edge, after that piece."""
     if not _strip_names:
         for page in PAGES:
             for _, k, *_ in moving_parts(page):
                 if k not in _strip_names:
                     tag = "" if page["view"] is None else "_" + page["name"].lower()
-                    _strip_names[k] = "%s%s.png" % (k[0], tag)
+                    piece = k[3] if k[0] == "reel" and k[3] else ""
+                    _strip_names[k] = "%s%s%s.png" % (k[0], "_" + piece if piece else "", tag)
+        if len(set(_strip_names.values())) != len(_strip_names):
+            sys.exit("make_skin: two different moving-part strips would share a file name")
     return _strip_names[key]
 
 
@@ -1559,19 +1647,21 @@ def build_tui():
     for ti, page in enumerate(PAGES):
         first = page["view"] is None
         children = [image_entry("background", "bg_%s.png" % page["name"].lower(), (0, 0, W, H))]
+        cells = layout(page)
+        # the dim pictures are part of the panel, so they lie under the reels (page 1's reach
+        # into the top of a dim picture's box)
+        for c in cells:
+            if c["w"] == "knob" and c["pid"] in GOVERNOR:
+                children.append(image_entry("dim %d" % c["pid"], dim_file(page, c), dim_box(c),
+                                            invalidating=[on_handle(GOVERNOR[c["pid"]], False)]))
         for kind, key, box, pid, _ in moving_parts(page):
             children.append(film_entry(kind, strip_file(key), STRIP_FRAMES[key[0]], pid,
                                        (box[0], box[1], box[2] - box[0], box[3] - box[1])))
         if first:
             children.append(image_entry("badge", "nameplate.png", BADGE))
-        cells = layout(page)
         for c in cells:
             if c["w"] == "blank":
                 children.append(image_entry("blank", "blank.png", c["box"]))
-        for c in cells:
-            if c["w"] == "knob" and c["pid"] in GOVERNOR:
-                children.append(image_entry("dim %d" % c["pid"], dim_file(page, c), dim_box(c),
-                                            invalidating=[on_handle(GOVERNOR[c["pid"]], False)]))
         for c in cells:
             if c["w"] == "blank":
                 continue
@@ -1664,18 +1754,19 @@ def compose(page, images, params, values=None, frames=None):
         return val(pid) >= 0.5
 
     img = images["bg_%s.png" % page["name"].lower()].convert("RGBA")
+    cells = layout(page)
+    for c in cells:
+        if c["w"] == "knob" and c["pid"] in GOVERNOR and not on(GOVERNOR[c["pid"]]):
+            img.alpha_composite(images[dim_file(page, c)].convert("RGBA"), dim_box(c)[:2])
     for kind, key, box, pid, _ in moving_parts(page):
         n = STRIP_FRAMES[key[0]]
         k = frames.get(pid, int(round(val(pid) * (n - 1))) if kind == "head" else 0)
         img.alpha_composite(frame_of(images[strip_file(key)], k, n), box[:2])
     if page["view"] is None:
         img.alpha_composite(images["nameplate.png"], BADGE[:2])
-    cells = layout(page)
     for c in cells:
         if c["w"] == "blank":
             img.alpha_composite(images["blank.png"], c["box"][:2])
-        elif c["w"] == "knob" and c["pid"] in GOVERNOR and not on(GOVERNOR[c["pid"]]):
-            img.alpha_composite(images[dim_file(page, c)].convert("RGBA"), dim_box(c)[:2])
     d = ImageDraw.Draw(img)
     vf = preview_font(17, "Regular")
     for c in cells:
@@ -1777,7 +1868,7 @@ def main():
             if fname in images:
                 continue
             if kind == "reels":
-                frames, _ = reel_frames(v, plate, center, REEL_FRAMES)
+                frames = reel_frames(v, plate, center, box, REEL_FRAMES, free=page["view"] is None)
             elif kind == "meters":
                 frames = [needle_frame(box, v.k, VU_MIN + VU_STEP * k) for k in range(METER_FRAMES)]
             else:
