@@ -166,8 +166,8 @@ STEP_ENDS = {50: ("FREE", "1/1"), 51: ("FREE", "8 BARS")}
 CHOICES = {
     19: None,   # MODE_CHOICES, below
     49: ["Min Phase", "Linear Phase"],
-    50: ["Free", "Tape", "1/8", "1/4", "1/2", "1/1"],
-    51: ["Free", "Tape", "1 Bar", "2 Bars", "4 Bars", "8 Bars"],
+    50: ["Free", "Tape", "1/8T", "1/8", "1/4T", "1/4", "1/2T", "1/2", "1/1T", "1/1"],
+    51: ["Free", "Tape", "1 Bar T", "1 Bar", "2 Bars T", "2 Bars", "4 Bars T", "4 Bars", "8 Bars T", "8 Bars"],
 }
 P_MODE, P_AZIMUTH, P_REEL, P_LEVEL_IN, P_LEVEL_OUT = 19, 25, 46, 47, 48
 MODE_CHOICES = ["RK2", "RK4", "NR4", "STN"]

@@ -144,8 +144,10 @@ public:
         addParam(choiceParam("os_mode", "Oversampling", {"Min Phase", "Linear Phase"}, 0));
         // Upstream's sync menus beside the two rate knobs (GUI/WowFlutterMenu.cpp), as settings:
         // see syncTarget and notifierMain
-        addParam(choiceParam("flutter_sync", "Flutter Sync", {"Free", "Tape", "1/8", "1/4", "1/2", "1/1"}, 0));
-        addParam(choiceParam("wow_sync", "Wow Sync", {"Free", "Tape", "1 Bar", "2 Bars", "4 Bars", "8 Bars"}, 0));
+        addParam(choiceParam("flutter_sync", "Flutter Sync",
+                             {"Free", "Tape", "1/8T", "1/8", "1/4T", "1/4", "1/2T", "1/2", "1/1T", "1/1"}, 0));
+        addParam(choiceParam("wow_sync", "Wow Sync",
+                             {"Free", "Tape", "1 Bar T", "1 Bar", "2 Bars T", "2 Bars", "4 Bars T", "4 Bars", "8 Bars T", "8 Bars"}, 0));
         // Upstream's presets as programs (tools/presets: converter, rules and the review table).
         // Program 0 is upstream's Default preset, which upstream loads into every new instance; so
         // does Coercivity. "Init" (the declared defaults) is last.
@@ -594,7 +596,8 @@ protected:
     // the Speed knob's ips; wow at the square root of that frequency, as upstream) or to a note
     // length at the host's tempo. Upstream's note lengths are a quarter of their names (its "quarter
     // note" lasts a sixteenth, its "one bar" one beat); Coercivity uses the named lengths, with the
-    // bar from the time signature. Here the menu also keeps the knob there: the helper thread sets
+    // bar from the time signature, and adds triplets (T: two thirds of the length; a bar triplet is
+    // two thirds of the bars). Here the menu also keeps the knob there: the helper thread sets
     // Rate again when the tempo or Speed changes, and the menu goes back to Free once Rate is
     // turned, automated or set by a program.
     struct SyncLink {
@@ -612,9 +615,13 @@ protected:
             freq = flutter ? motor : std::sqrt(motor);
         } else {
             const float quarter = 60.0f / std::max(bpm_.load(std::memory_order_relaxed), 1.0f);
-            const float steps = (float)(1 << (choice - 2));   // 1, 2, 4, 8
-            const float period = flutter ? quarter * 0.5f * steps   // 1/8, 1/4, 1/2, 1/1 note
-                                         : quarter * barQuarters_.load(std::memory_order_relaxed) * steps;   // 1 to 8 bars
+            // the note lengths from short to long, each triplet (two thirds) just before its straight value
+            const int k = choice - 2;
+            const float steps = (float)(1 << (k / 2));          // 1, 2, 4, 8
+            const float triplet = (k % 2 == 0) ? 2.0f / 3.0f : 1.0f;
+            const float period = (flutter ? quarter * 0.5f * steps   // 1/8, 1/4, 1/2, 1/1 note
+                                          : quarter * barQuarters_.load(std::memory_order_relaxed) * steps)   // 1 to 8 bars
+                                 * triplet;
             freq = 1.0f / period;
         }
         // WowFlutterMenu's flutterFreqToParam and wowFreqToParam (the inverses of the rate knobs' curves)

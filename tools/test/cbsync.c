@@ -1,6 +1,6 @@
 // cbsync: the sync menu test. A host that gives a tempo and time signature (audioMasterGetTime),
 // logs the parameters the plugin reports, and checks each step (OK or WRONG): a note sync, the
-// tempo changing, bars in 3/4, letting go when Rate is turned and when a program is chosen, Tape,
+// tempo changing, bars in 3/4, triplets, letting go when Rate is turned and when a program is chosen, Tape,
 // and a sync kept through a saved state. Desktop test tool only (Linux; ARM builds under qemu).
 //
 // Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
@@ -63,7 +63,7 @@ int main(int argc, char** argv)
     audio_for(1.5);
 
     printf("Flutter Sync -> 1/4 at 100 bpm\n");
-    g_e->setParameter(g_e, 50, 3.0f / 5.0f);
+    g_e->setParameter(g_e, 50, 5.0f / 9.0f);   /* 1/4: choice 5 of 0..9 */
     audio_for(1.0);
     expect("flutter rate, 1/4 note at 100 bpm (1.667 Hz)", 27, 0.144765 * log(10.0 * 100.0 / 60.0));
 
@@ -74,9 +74,16 @@ int main(int argc, char** argv)
 
     printf("Wow Sync -> 2 Bars, time signature 3/4\n");
     g_ti.timeSigNumerator = 3;
-    g_e->setParameter(g_e, 51, 3.0f / 5.0f);
+    g_e->setParameter(g_e, 51, 5.0f / 9.0f);   /* 2 Bars */
     audio_for(1.0);
     expect("wow rate, 2 bars of 3/4 at 120 (1/3 Hz)", 29, 0.664859 * log(1.0 + 1.0 / 3.0));
+
+    printf("triplets: Flutter Sync -> 1/8T, Wow Sync -> 2 Bars T (3/4, 120 bpm)\n");
+    g_e->setParameter(g_e, 50, 2.0f / 9.0f);
+    g_e->setParameter(g_e, 51, 4.0f / 9.0f);
+    audio_for(1.0);
+    expect("flutter rate, 1/8 triplet at 120 (6 Hz)", 27, 0.144765 * log(60.0));
+    expect("wow rate, 2 bars of 3/4 triplet (1/2 Hz)", 29, 0.664859 * log(1.5));
 
     printf("host turns Flutter Rate to 0.3\n");
     g_e->setParameter(g_e, 27, 0.3f);
@@ -85,7 +92,7 @@ int main(int argc, char** argv)
     expect("flutter rate stays where it was turned", 27, 0.3);
 
     printf("Flutter Sync -> Tape (Speed %.2f ips)\n", 1.0 + 49.0 * pow(g_e->getParameter(g_e, 21), 1.0 / 0.553294778));
-    g_e->setParameter(g_e, 50, 1.0f / 5.0f);
+    g_e->setParameter(g_e, 50, 1.0f / 9.0f);   /* Tape */
     audio_for(1.0);
     {
         const double ips = 1.0 + 49.0 * pow(g_e->getParameter(g_e, 21), 1.0 / 0.553294778);
@@ -99,7 +106,7 @@ int main(int argc, char** argv)
     expect("wow sync let go after a program", 51, 0.0);
 
     printf("Wow Sync -> 1 Bar, then save and reload the state\n");
-    g_e->setParameter(g_e, 51, 2.0f / 5.0f);
+    g_e->setParameter(g_e, 51, 3.0f / 9.0f);   /* 1 Bar */
     audio_for(1.0);
     void* chunk = NULL;
     const VstIntPtr n = g_e->dispatcher(g_e, effGetChunk, 0, 0, &chunk, 0.0f);
@@ -108,7 +115,7 @@ int main(int argc, char** argv)
     g_e->dispatcher(g_e, effSetProgram, 0, 0, NULL, 0.0f);   // the host picks program 0, then loads the state
     g_e->dispatcher(g_e, effSetChunk, 0, n, copy, 0.0f);
     audio_for(1.0);
-    expect("wow sync kept after a state load", 51, 0.4);
+    expect("wow sync kept after a state load", 51, 3.0 / 9.0);
     expect("wow rate, 1 bar of 3/4 at 120 (2/3 Hz)", 29, 0.664859 * log(1.0 + 2.0 / 3.0));
 
     g_e->dispatcher(g_e, effMainsChanged, 0, 0, NULL, 0.0f);
