@@ -6,7 +6,9 @@
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Hysteresis/HysteresisProcessor.cpp and
 // Plugin/Source/Processors/BypassProcessor.h), copyright (C) Jatin Chowdhury, GPL-3.0, on 2026-11-30
 // (GPL-3.0 section 5a). Changes:
-//   - float in two lanes; the oversampler fixed at 2x with upstream's default filters;
+//   - float in two lanes; the oversampler fixed at 2x, with upstream's two filter choices (Min Phase,
+//     the default, and Linear Phase); the filters switched to start from silence (upstream keeps two
+//     oversamplers and the one switched to resumes from where it last stopped);
 //   - upstream works per host block; the port works per control block of a fixed 64 frames (see
 //     Coercivity.cpp), so the sound does not depend on the MPC's buffer size. Everything upstream does
 //     once per block (reading the knobs, starting a ramp, the on/off crossfade, flushing tiny filter
@@ -18,6 +20,7 @@
 #include "dc_blocker.h"
 #include "hysteresis.h"
 #include "oversampler2x.h"
+#include "oversampler2x_fir.h"
 #include "smoothed_value.h"
 
 namespace co {
@@ -26,7 +29,9 @@ struct TapeStage {
     static constexpr int kRampSteps = 500;      // upstream's numSteps, counted at the oversampled rate
     static constexpr float kDcFreq = 35.0f;
 
-    Oversampler2x<HystFilters> os;
+    Oversampler2x<HystFilters> os;              // Min Phase
+    Oversampler2xFIR fir;                       // Linear Phase
+    bool linear = false;                        // the oversampler in use is fir
     Hysteresis hyst;
     DCBlocker dc;
     SmoothedValue<false> drive, width, sat;     // width is 1 - Bias, as upstream passes it
@@ -40,8 +45,10 @@ struct TapeStage {
 
     // HysteresisProcessor::prepareToPlay. The smoothers keep their values (upstream only resets
     // their step counts), so a fresh instance ramps Drive, Bias and Saturation up from 0 at the start.
-    void prepare(double sampleRate, bool onNow)
+    void prepare(double sampleRate, bool onNow, bool linearNow)
     {
+        linear = linearNow;
+        fir.reset();
         drive.reset(kRampSteps);
         width.reset(kRampSteps);
         sat.reset(kRampSteps);
@@ -68,10 +75,17 @@ struct TapeStage {
 
     // Once at the start of every control block (BypassProcessor::processBlockIn and the start of
     // HysteresisProcessor::processBlock). Knob values as the parameters hold them.
-    void startBlock(bool onNow, int mode, float driveKnob, float satKnob, float biasKnob)
+    void startBlock(bool onNow, int mode, bool linearNow, float driveKnob, float satKnob, float biasKnob)
     {
         active = bypass.startBlock(onNow);
         if (!active) return;
+        if (linearNow != linear) {   // HysteresisProcessor::setOversampling
+            linear = linearNow;
+            if (linear) fir.reset();
+            else os.reset();
+            hyst.cook(drive.current, width.current, sat.current);
+            hyst.reset();
+        }
         setSolver(mode);
         drive.setTargetValue((double)driveKnob);
         sat.setTargetValue((double)satKnob);
@@ -83,7 +97,7 @@ struct TapeStage {
     // Once at the end of every control block
     void endBlock()
     {
-        if (active) os.snapToZero();
+        if (active && !linear) os.snapToZero();
     }
 
     // n frames, all inside the current control block, in place
@@ -91,10 +105,10 @@ struct TapeStage {
     {
         if (!active) return;
         switch (solver) {
-            case kRK2: smoothing ? run<kRK2, true>(x, n) : run<kRK2, false>(x, n); break;
-            case kRK4: smoothing ? run<kRK4, true>(x, n) : run<kRK4, false>(x, n); break;
-            case kNR4: smoothing ? run<kNR4, true>(x, n) : run<kNR4, false>(x, n); break;
-            case kSTN: smoothing ? run<kSTN, true>(x, n) : run<kSTN, false>(x, n); break;
+            case kRK2: smoothing ? runOs<kRK2, true>(x, n) : runOs<kRK2, false>(x, n); break;
+            case kRK4: smoothing ? runOs<kRK4, true>(x, n) : runOs<kRK4, false>(x, n); break;
+            case kNR4: smoothing ? runOs<kNR4, true>(x, n) : runOs<kNR4, false>(x, n); break;
+            case kSTN: smoothing ? runOs<kSTN, true>(x, n) : runOs<kSTN, false>(x, n); break;
         }
     }
 
@@ -112,17 +126,24 @@ private:
     }
 
     template <Solver S, bool smooth>
-    void run(F2* x, int n)
+    void runOs(F2* x, int n)
+    {
+        if (linear) run<S, smooth>(fir, x, n);
+        else run<S, smooth>(os, x, n);
+    }
+
+    template <Solver S, bool smooth, typename OS>
+    void run(OS& o, F2* x, int n)
     {
         const F2 lo = splat(-clipLevel), hi = splat(clipLevel);
         for (int i = 0; i < n; ++i) {
             const F2 dry = x[i];
             const F2 c = vmin2(vmax2(dry, lo), hi);   // the input clip that keeps the solver stable
             F2 u0, u1;
-            os.up(c, u0, u1);
+            o.up(c, u0, u1);
             const F2 y0 = solve<S, smooth>(u0);
             const F2 y1 = solve<S, smooth>(u1);
-            F2 y = dc.process(os.down(y0, y1));
+            F2 y = dc.process(o.down(y0, y1));
             if (bypass.fading) y = bypass.mix(y, dry);
             x[i] = y;
         }

@@ -70,7 +70,7 @@ def rel(err, ref):
 
 
 NUDGE = np.float32(1.0 + 2.0 ** -23)
-UPSTREAM_ONLY = {"os_factor", "os_mode", "os_render_factor", "os_render_mode", "os_render_like_realtime", "mix_group"}
+UPSTREAM_ONLY = {"os_factor", "os_render_factor", "os_render_mode", "os_render_like_realtime", "mix_group"}
 failed = 0
 skip = int(args.skip * 44100)
 print(f"{'render':44s} {'all':>7s} {'after':>7s} {'peak':>7s} {'floor':>7s}"

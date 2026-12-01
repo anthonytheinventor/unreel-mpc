@@ -85,6 +85,14 @@ for mi, mname in enumerate(mode_choices):
         case(f"hyst_{mname}_hot", {"defaults": True},
              ALL_OFF | {"hyst_onoff": 1, "mode": mi, "drive": 0.9, "sat": 0.8, "width": 0.2},
              ["sine1k_m6", "drums_m6"])
+# Linear Phase oversampling (os_mode 1) around the tape stage, and with the stages whose latency adds
+# up, half wet, to check the dry delay and the latency.
+for mi, mname in enumerate(mode_choices):
+    if mname in ("RK2", "RK4", "NR4", "STN"):
+        case(f"hyst_{mname}_lin", {"defaults": True}, ALL_OFF | {"hyst_onoff": 1, "mode": mi, "os_mode": 1}, NONLIN)
+case("chain_lin_half", {"defaults": True},
+     ALL_OFF | {"hyst_onoff": 1, "loss_onoff": 1, "comp_onoff": 1, "comp_amt": 6, "os_mode": 1, "drywet": 0.5},
+     ["sine1k_m6", "drums_m6"])
 case("loss", {"defaults": True}, ALL_OFF | {"loss_onoff": 1}, LINEAR)
 case("loss_worn", {"defaults": True},
      ALL_OFF | {"loss_onoff": 1, "speed": 7.5, "spacing": 5, "thick": 10, "gap": 5, "azimuth": 30}, LINEAR)

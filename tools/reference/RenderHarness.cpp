@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iostream>
+#include <tuple>
 #include <vector>
 
 namespace
@@ -230,6 +231,20 @@ int osCoeffsCommand()
     printPolyphase<double> ("down", 0.12 * 0.5, -75.0);
     juce::dsp::Oversampling<double> os (2, 1, juce::dsp::Oversampling<double>::filterHalfBandPolyphaseIIR, true, false);
     std::printf ("latency (base-rate samples): %.17g\n", os.getLatencyInSamples());
+
+    // Linear phase (chowdsp OSMode::LinPhase = filterHalfBandFIREquiripple), double, maximum quality
+    std::printf ("hysteresis linear phase (double)\n");
+    for (auto [name, tw, db] : { std::tuple<const char*, double, double> { "up", 0.10 * 0.5, -90.0 },
+                                 std::tuple<const char*, double, double> { "down", 0.12 * 0.5, -75.0 } })
+    {
+        auto c = juce::dsp::FilterDesign<double>::designFIRLowpassHalfBandEquirippleMethod (tw, db);
+        const auto n = c->getFilterOrder() + 1;
+        std::printf ("%s: %d taps\n", name, (int) n);
+        for (size_t k = 0; k < n; ++k)
+            std::printf ("  %.17g\n", c->getRawCoefficients()[k]);
+    }
+    juce::dsp::Oversampling<double> osl (2, 1, juce::dsp::Oversampling<double>::filterHalfBandFIREquiripple, true, false);
+    std::printf ("latency (base-rate samples): %.17g\n", osl.getLatencyInSamples());
 
     // The compressor's oversampler: float, with integer latency (a Thiran fractional delay after the
     // way down). The design runs in float, so its coefficients can differ from the double ones.

@@ -158,7 +158,7 @@ PARAM_NAMES = {
     30: "Wow Depth", 31: "Wow Variance", 32: "Wow Drift", 33: "Degrade 0.1x", 34: "Degrade",
     35: "Deg Depth", 36: "Deg Amount", 37: "Deg Variance", 38: "Deg Envelope", 39: "Chew",
     40: "Chew Depth", 41: "Chew Freq", 42: "Chew Variance", 43: "Mid/Side", 44: "Balance",
-    45: "Stereo Makeup", 46: "Reel", 47: "Level In", 48: "Level Out",
+    45: "Stereo Makeup", 46: "Reel", 47: "Level In", 48: "Level Out", 49: "Oversampling",
 }
 P_MODE, P_AZIMUTH, P_REEL, P_LEVEL_IN, P_LEVEL_OUT = 19, 25, 46, 47, 48
 MODE_CHOICES = ["RK2", "RK4", "NR4", "STN"]
@@ -215,7 +215,7 @@ PAGES = [
         ("INPUT FILTERS", [B(3, "FILTERS"), K(4, "LOW CUT"), K(5, "HIGH CUT"), B(6, "MAKEUP")]),
         ("TONE", [B(7, "TONE"), K(8, "BASS", "bi"), K(9, "TREBLE", "bi"), K(10, "TRANSITION")]),
         ("COMPRESSOR", [B(11, "COMP"), K(12, "AMOUNT"), K(13, "ATTACK"), K(14, "RELEASE")]),
-        ("STEREO", [B(43, "MID/SIDE"), K(44, "BALANCE", "bi"), B(45, "MAKEUP"), None]),
+        ("STEREO", [B(43, "MID/SIDE"), K(44, "BALANCE", "bi"), B(45, "MAKEUP"), B(49, "LIN PHASE")]),
     ]},
 ]
 FLOW = ["IN", "FILTERS", "M/S", "TONE", "COMP", "TAPE", "CHEW", "DEGRADE", "WOW/FLUT", "LOSS", "OUT"]
@@ -1845,7 +1845,7 @@ def check_pages():
         if len(pids) != len(set(pids)):
             sys.exit("make_skin: page %s shows a parameter twice" % page["name"])
         shown.update(pids)
-    missing = sorted(set(range(46)) - shown)
+    missing = sorted((set(range(46)) | {49}) - shown)
     if missing:
         sys.exit("make_skin: parameters not on any page: " + ", ".join(PARAM_NAMES[p] for p in missing))
 
