@@ -58,7 +58,7 @@ namespace {
 
 // The permanent parameter order: upstream's ids, ranges, skews and declared defaults, with outgain
 // first and upstream's oversampling-factor, render and mix-group parameters left out. 46 to 48
-// drive the skin; 49, upstream's oversampling mode, came later.
+// drive the skin; 49, upstream's oversampling mode, and 50 and 51, the rate sync menus, came later.
 enum ParamIndex
 {
     kOutGain = 0, kInGain, kDryWet,
@@ -72,7 +72,7 @@ enum ParamIndex
     kChewOn, kChewDepth, kChewFreq, kChewVar,
     kMidSide, kBalance, kStereoMakeup,
     kVisReel, kVisLevelIn, kVisLevelOut,
-    kOsMode,
+    kOsMode, kFlutterSync, kWowSync,
     kNumParams
 };
 
@@ -141,6 +141,10 @@ public:
         // Appended after the display parameters (parameter order is permanent). Programs leave it
         // alone, as upstream's presets do.
         addParam(choiceParam("os_mode", "Oversampling", {"Min Phase", "Linear Phase"}, 0));
+        // Upstream's sync menus beside the two rate knobs (GUI/WowFlutterMenu.cpp), as settings:
+        // see syncTarget and notifierMain
+        addParam(choiceParam("flutter_sync", "Flutter Sync", {"Free", "Tape", "1/8", "1/4", "1/2", "1/1"}, 0));
+        addParam(choiceParam("wow_sync", "Wow Sync", {"Free", "Tape", "1 Bar", "2 Bars", "4 Bars", "8 Bars"}, 0));
         // Upstream's presets as programs (tools/presets: converter, rules and the review table).
         // Program 0 is upstream's Default preset, which upstream loads into every new instance; so
         // does Coercivity. "Init" (the declared defaults) is last.
@@ -212,6 +216,7 @@ public:
         // The framework calls reset() after a program or a saved state is loaded: have the screen
         // drawn again once the next block has run, so the knobs show the new values.
         tellHost_.store(true);
+        syncBaseline_.store(true);
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -226,6 +231,11 @@ public:
         started_.store(true);
         if (suspended_.load()) started_.store(false);
         if (tellHost_.exchange(false)) redrawDue_.store(true, std::memory_order_relaxed);
+        if (ctx.transport.valid) {   // for the sync menus (the helper thread reads them)
+            if (ctx.transport.tempoValid && ctx.transport.bpm > 1.0) bpm_.store((float)ctx.transport.bpm, std::memory_order_relaxed);
+            const int num = ctx.transport.timeSigNumerator, den = ctx.transport.timeSigDenominator;
+            if (num > 0 && den > 0) barQuarters_.store(4.0f * (float)num / (float)den, std::memory_order_relaxed);
+        }
 
         float* left = ctx.outputs[0];
         float* right = numOut > 1 ? ctx.outputs[1] : nullptr;
@@ -531,6 +541,10 @@ public:
     // redraw instead of sending parameter changes for a few looks, so it does not compete with a
     // knob being turned.
     void hostWrote() { knobMoved_.store(true, std::memory_order_relaxed); }
+    // The host chose a program (the sync menus let go: a program brings its own rates), or loaded a
+    // saved state (they keep what was saved; the state supersedes a program chosen just before it)
+    void programChosen() { programChosen_.store(true); }
+    void stateLoaded() { programChosen_.store(false); }
 
 protected:
     // Audio thread, once per control block
@@ -557,12 +571,47 @@ protected:
         return std::min(std::max((int)std::lround((vu + 20.0f) * 2.0f), 0), kMeterFrames - 1);
     }
 
+    // ----- the rate sync menus ---------------------------------------------------------------
+    // Upstream's menus set the Rate knob once: to the tape's motor ("Tape": the capstan's turn at
+    // the Speed knob's ips; wow at the square root of that frequency, as upstream) or to a note
+    // length at the host's tempo. Upstream's note lengths are a quarter of their names (its "quarter
+    // note" lasts a sixteenth, its "one bar" one beat); Coercivity uses the named lengths, with the
+    // bar from the time signature. Here the menu also keeps the knob there: the helper thread sets
+    // Rate again when the tempo or Speed changes, and the menu goes back to Free once Rate is
+    // turned, automated or set by a program.
+    struct SyncLink {
+        int sync, rate;
+        bool flutter;
+        int lastSel = 0;            // the menu choice last acted on
+        float lastWritten = -1.0f;  // the Rate value the helper last wrote (normalized)
+    };
+
+    float syncTarget(bool flutter, int choice) const
+    {
+        float freq;
+        if (choice == 1) {   // Tape: the motor's frequency, speed / (6 pi)
+            const float motor = get(kSpeed) / (6.0f * 3.14159265358979f);
+            freq = flutter ? motor : std::sqrt(motor);
+        } else {
+            const float quarter = 60.0f / std::max(bpm_.load(std::memory_order_relaxed), 1.0f);
+            const float steps = (float)(1 << (choice - 2));   // 1, 2, 4, 8
+            const float period = flutter ? quarter * 0.5f * steps   // 1/8, 1/4, 1/2, 1/1 note
+                                         : quarter * barQuarters_.load(std::memory_order_relaxed) * steps;   // 1 to 8 bars
+            freq = 1.0f / period;
+        }
+        // WowFlutterMenu's flutterFreqToParam and wowFreqToParam (the inverses of the rate knobs' curves)
+        const float v = flutter ? 0.144765f * std::log(10.0f * freq) : 0.664859f * std::log(freq + 1.0f);
+        return std::min(std::max(v, 0.0f), 1.0f);
+    }
+
     void notifierMain()
     {
         auto speaking = [this] { return started_.load() && !suspended_.load(); };
         int knobLooks = 0;
         bool unshown = false;
         int latCandidate = -1, latStable = 0;
+        SyncLink links[2] = {{kFlutterSync, kFlutterRate, true}, {kWowSync, kWowRate, false}};
+        auto tell = [&](int index) { if (speaking()) notifyHostParameterChanged(index); };
         for (;;) {
             {
                 std::unique_lock<std::mutex> lock(quitMutex_);
@@ -588,6 +637,36 @@ protected:
                 unshown = false;
                 requestDisplayUpdate();
             }
+            // The sync menus
+            if (programChosen_.exchange(false)) {
+                for (SyncLink& l : links) {
+                    if (getInt(l.sync) != 0) { setNormalised(l.sync, 0.0f); tell(l.sync); }
+                    l.lastSel = 0;
+                }
+            }
+            if (syncBaseline_.exchange(false)) {   // a load or a resume: what is there now is the starting point
+                for (SyncLink& l : links) { l.lastSel = getInt(l.sync); l.lastWritten = getNormalised(l.rate); }
+            }
+            if (knobLooks == 0) {
+                for (SyncLink& l : links) {
+                    const int sel = getInt(l.sync);
+                    if (sel == 0) { l.lastSel = 0; continue; }
+                    const float rate = getNormalised(l.rate);
+                    if (sel == l.lastSel && rate != l.lastWritten) {   // Rate moved by someone else: let go
+                        setNormalised(l.sync, 0.0f);
+                        tell(l.sync);
+                        l.lastSel = 0;
+                        continue;
+                    }
+                    const float target = syncTarget(l.flutter, sel);
+                    if (sel != l.lastSel || target != rate) {
+                        setNormalised(l.rate, target);
+                        l.lastWritten = getNormalised(l.rate);
+                        l.lastSel = sel;
+                        tell(l.rate);
+                    }
+                }
+            }
             // The Oversampling switch changes the latency: the host is told once the new figure has
             // held for half a second and nothing is being turned (CHIMERA's and VHS Vibes' pattern)
             const int wantLatency = constantLatency(sampleRate_, on(kOsMode));
@@ -607,6 +686,9 @@ protected:
     std::atomic<bool> tellHost_{false};    // reset() ran (a load, or a resume): redraw after the next block
     std::atomic<bool> redrawDue_{false};   // the helper asks the MPC to draw the screen again
     std::atomic<int> latencyTold_{41};     // what the host was last given (prepare, then the helper thread)
+    std::atomic<float> bpm_{120.0f};        // the host's tempo (upstream's default until the host gives one)
+    std::atomic<float> barQuarters_{4.0f};  // quarter notes in a bar, from the time signature
+    std::atomic<bool> programChosen_{false}, syncBaseline_{false};
     std::mutex quitMutex_;
     std::condition_variable quitCv_;
     std::thread notifier_;
@@ -621,6 +703,8 @@ static VstIntPtr coercivityDispatcher(AEffect* e, VstInt32 opcode, VstInt32 inde
         if (value != 0) p->resume();
         else p->goQuiet();
     }
+    if (p != nullptr && opcode == effSetProgram) p->programChosen();
+    if (p != nullptr && opcode == effSetChunk) p->stateLoaded();
     return mpc::detail::dispatcher(e, opcode, index, value, ptr, opt);
 }
 

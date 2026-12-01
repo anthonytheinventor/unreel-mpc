@@ -159,6 +159,14 @@ PARAM_NAMES = {
     35: "Deg Depth", 36: "Deg Amount", 37: "Deg Variance", 38: "Deg Envelope", 39: "Chew",
     40: "Chew Depth", 41: "Chew Freq", 42: "Chew Variance", 43: "Mid/Side", 44: "Balance",
     45: "Stereo Makeup", 46: "Reel", 47: "Level In", 48: "Level Out", 49: "Oversampling",
+    50: "Flutter Sync", 51: "Wow Sync",
+}
+# Choice parameters' entries, for the menu overlay and the Q-Link knob's steps (src/Coercivity.cpp)
+CHOICES = {
+    19: None,   # MODE_CHOICES, below
+    49: ["Min Phase", "Linear Phase"],
+    50: ["Free", "Tape", "1/8", "1/4", "1/2", "1/1"],
+    51: ["Free", "Tape", "1 Bar", "2 Bars", "4 Bars", "8 Bars"],
 }
 P_MODE, P_AZIMUTH, P_REEL, P_LEVEL_IN, P_LEVEL_OUT = 19, 25, 46, 47, 48
 MODE_CHOICES = ["RK2", "RK4", "NR4", "STN"]
@@ -218,6 +226,24 @@ PAGES = [
         ("STEREO", [B(43, "MID/SIDE"), K(44, "BALANCE", "bi"), B(45, "MAKEUP"), B(49, "LIN PHASE")]),
     ]},
 ]
+# The sync menus: a small window at the right end of a block's title on MOTION, touch only (not on
+# a Q-Link, so turning a knob never steps through them). Tapping it opens the menu overlay.
+SYNC_MENUS = {"MOTION": [(0, 50), (1, 51)]}   # page -> (block, parameter)
+SYNC_W = 132                       # the whole menu: "SYNC", the window, the caret
+SYNC_WIN = (44, 18)                # the window's left edge inside it, and its height
+SYNC_DY = 2                        # the window's center below the title line (clear of the Q-Link rectangle's top)
+SYNC_TOUCH = (-7, 22)              # the touch area: its top relative to the title line, its height (inside the rectangle)
+
+
+def sync_menus(page):
+    """(pid, x0, y): each sync menu's left edge and the title line's y."""
+    out = []
+    for b, pid in SYNC_MENUS.get(page["name"], []):
+        x1 = BLOCK_X[b % 2] + BLOCK_W - 6
+        out.append((pid, x1 - SYNC_W, ROWS_N[b // 2][0]))
+    return out
+
+
 FLOW = ["IN", "FILTERS", "M/S", "TONE", "COMP", "TAPE", "CHEW", "DEGRADE", "WOW/FLUT", "LOSS", "OUT"]
 QLINK_FIRST = [13, 9, 5, 1]        # "RowTopDown": banks 13-16, 9-12, 5-8, 1-4 = blocks in reading order
 
@@ -1379,15 +1405,44 @@ def scale_ring(d, cx, cy, kind):
         d.polygon([(sc(cx), sc(cy - 60)), (sc(cx - 4), sc(cy - 67)), (sc(cx + 4), sc(cy - 67))], fill=OXIDE + (255,))
 
 
-def header(d, dl, x, y, w, title):
-    """An engraved block title (onto the lettering layer dl) with a milled groove either side."""
+def header(d, dl, x, y, w, title, reserve=0):
+    """An engraved block title (onto the lettering layer dl) with a milled groove either side;
+    reserve: px kept free at the right end (a sync menu)."""
     f = ddin(15)
     tw = text_w(dl, title, f, 2.0)
     text(dl, (x + w / 2, y), title, f, CREAM, tracking=2.0)
-    for a, b in ((x + 6, x + w / 2 - tw / 2 - 12), (x + w / 2 + tw / 2 + 12, x + w - 6)):
+    for a, b in ((x + 6, x + w / 2 - tw / 2 - 12), (x + w / 2 + tw / 2 + 12, x + w - 6 - reserve)):
         if b > a:
             d.line((sc(a), sc(y) - 1, sc(b), sc(y) - 1), fill=RULE_LO + (255,), width=S)
             d.line((sc(a), sc(y) + S - 1, sc(b), sc(y) + S - 1), fill=RULE_HI + (150,), width=1)
+
+
+def sync_window(d, dl, x0, y):
+    """A sync menu's fixed parts: "SYNC" engraved, a recessed window for the live choice, a caret."""
+    text(dl, (x0 + SYNC_WIN[0] / 2, y), "SYNC", ddin(12), MUTED, tracking=1.4)
+    wx0, wx1 = x0 + SYNC_WIN[0], x0 + SYNC_W
+    wy0, wy1 = y + SYNC_DY - SYNC_WIN[1] / 2, y + SYNC_DY + SYNC_WIN[1] / 2
+    d.rounded_rectangle((sc(wx0), sc(wy0), sc(wx1), sc(wy1)), sc(4), fill=PANEL_LO + (255,), outline=RULE_LO + (255,), width=S)
+    d.line((sc(wx0 + 4), sc(wy1) + S, sc(wx1 - 4), sc(wy1) + S), fill=RULE_HI + (150,), width=1)
+    cx, cy = wx1 - 10, y + SYNC_DY
+    d.polygon([(sc(cx - 4), sc(cy - 2)), (sc(cx + 4), sc(cy - 2)), (sc(cx), sc(cy + 3))], fill=MUTED + (255,))
+
+
+def sync_label_box():
+    """The live choice inside a sync menu entry (whose top is SYNC_TOUCH[0] from the title line)."""
+    top = SYNC_DY - SYNC_WIN[1] // 2 - SYNC_TOUCH[0]
+    return (SYNC_WIN[0] + 2, top, SYNC_W - SYNC_WIN[0] - 20, SYNC_WIN[1])
+
+
+def sync_def():
+    label = G.obj(("version", 1),
+                  ("textStyle", G.obj(("version", 1),
+                                      ("font", G.obj(("version", 1), ("name", "Roboto"), ("style", "Regular"), ("height", 15.0))),
+                                      ("colour", argb(CREAM)), ("justification", "horizontallyCentred verticallyCentred"),
+                                      ("case", "Original"))),
+                  ("type", "Value"), ("handleName", "Data"))
+    children = [G.entry("value", "Label", label, "%d %d %d %d" % sync_label_box(), "No", "Show", "Always")]
+    return G.component_definition([G.action("Mouse Down", "Show Overlay", "Data", "menu overlay")], children, "00000000")
 
 
 def flow_block(d, x, y):
@@ -1537,11 +1592,14 @@ def draw_page(page, with_deco=True):
         header(d, dl, BLOCK_X[1], DECK_KEY_TITLE, BLOCK_W, "STAGES")
         text(dl, (640, 596), "   ›   ".join(FLOW), ddin(11.5), MUTED, tracking=1.2)
     else:
+        synced = {b for b, _ in SYNC_MENUS.get(page["name"], [])}
         for b, (title, cells_) in enumerate(page["blocks"]):
             x, (hy, sy) = BLOCK_X[b % 2], ROWS_N[b // 2]
-            header(d, dl, x, hy, BLOCK_W, title)
+            header(d, dl, x, hy, BLOCK_W, title, reserve=SYNC_W + 8 if b in synced else 0)
             if cells_ == "flow":
                 flow_block(dl, x, sy)
+    for _, x0, y in sync_menus(page):
+        sync_window(d, dl, x0, y)
     if with_deco:
         for c in cells:
             if c["w"] == "knob":
@@ -1691,6 +1749,12 @@ def build_tui():
                 defs.setdefault(dname, key_def(w, h, bx, c["cap"], sw))
             children.append(G.entry(PARAM_NAMES[pid], dname, G.obj(("version", 1), ("handleName", "Data")), "%d %d %d %d" % c["box"],
                                     "Yes", "Hide", "Always", remap=[("Data", "Parameter %d" % pid)]))
+        for pid, x0, y in sync_menus(page):   # after the controls, so a touch on its area lands here
+            referenced.add(pid)
+            defs.setdefault("cvSync", sync_def())
+            box = (x0, y + SYNC_TOUCH[0], SYNC_W, SYNC_TOUCH[1])
+            children.append(G.entry(PARAM_NAMES[pid], "cvSync", G.obj(("version", 1), ("handleName", "Data")), "%d %d %d %d" % box,
+                                    "No", "Hide", "Always", remap=[("Data", "Parameter %d" % pid)]))
         rects = list(RECTS_1 if first else RECTS_N)
         groups_used = {c["group"] for c in cells if c["w"] != "blank"}
         rects = [r if g in groups_used else "0 0 0 0" for g, r in enumerate(rects)]
@@ -1701,8 +1765,9 @@ def build_tui():
     deflist.append(("knob overlay", G.overlay_component("KnobOverlay", G.knob_overlay_data(False), ARGB_OVERLAY)))
     deflist.append(("knob overlay bipolar", G.overlay_component("KnobOverlay", G.knob_overlay_data(True), ARGB_OVERLAY)))
     deflist.append(("menu overlay", G.overlay_component("MenuOverlay", G.menu_overlay_data(), ARGB_OVERLAY)))
-    discrete = sorted(p for p in referenced if p == P_MODE or p in STAGES or p in (6, 33, 43, 45))
-    replacements = [G.obj(("key", "Parameter %d" % p), ("value", MODE_CHOICES if p == P_MODE else ["Off", "On"])) for p in discrete]
+    discrete = sorted(p for p in referenced if p in CHOICES or p in STAGES or p in (6, 33, 43, 45))
+    replacements = [G.obj(("key", "Parameter %d" % p), ("value", MODE_CHOICES if p == P_MODE else CHOICES.get(p) or ["Off", "On"]))
+                    for p in discrete]
     page_data = G.obj(
         ("version", 1),
         ("componentDefinitions", G.obj(("version", 2), ("importFiles", []),
@@ -1799,6 +1864,11 @@ def compose(page, images, params, values=None, frames=None):
         else:
             kx, ky = c["key"]
             img.alpha_composite(images[key_file(c["cap"], ("on" if on(pid) else "off") + ("_dim" if dim else ""))], (kx - KEY_PAD[0], ky - KEY_PAD[1]))
+    sf = preview_font(15, "Regular")
+    for pid, x0, y in sync_menus(page):
+        lx, ly, lw, lh = sync_label_box()
+        choice = CHOICES[pid][int(round(val(pid) * (len(CHOICES[pid]) - 1)))]
+        d.text((x0 + lx + lw / 2, y + SYNC_TOUCH[0] + ly + lh / 2), choice, font=sf, fill=CREAM, anchor="mm")
     return img.convert("RGB")
 
 
@@ -1845,7 +1915,8 @@ def check_pages():
         if len(pids) != len(set(pids)):
             sys.exit("make_skin: page %s shows a parameter twice" % page["name"])
         shown.update(pids)
-    missing = sorted((set(range(46)) | {49}) - shown)
+    shown.update(pid for page in PAGES for pid, _, _ in sync_menus(page))
+    missing = sorted((set(range(46)) | {49, 50, 51}) - shown)
     if missing:
         sys.exit("make_skin: parameters not on any page: " + ", ".join(PARAM_NAMES[p] for p in missing))
 
