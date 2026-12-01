@@ -63,6 +63,7 @@ struct TapeStage {
             case kNR4: solver = kNR4; clipLevel = 12.5f; break;
             default:   solver = kSTN; clipLevel = 20.0f; break;
         }
+        hyst.setStnActive(solver == kSTN);
     }
 
     // Once at the start of every control block (BypassProcessor::processBlockIn and the start of

@@ -139,6 +139,8 @@ struct Hysteresis {
     // and its sample-rate correction (the models were trained at 96 kHz)
     const float* stn = kStnWeights[0][0];
     float stnScale = 1.0f, stnRateCorr = 1.0f;
+    bool stnActive = false;
+    double cookSat = 0.0, cookWidth = 0.0, cookA = 1.0;
 
     // HysteresisProcessing::cook in double, then rounded to float. width here is 1 - the Bias knob,
     // as HysteresisProcessor passes it.
@@ -159,11 +161,25 @@ struct Hysteresis {
         p.M_s_oa_talpha = splat((float)(alpha * M_s_oa));
         p.M_s_oaSq_tc_talpha = splat((float)M_s_oaSq_tc_talpha);
         p.M_s_oaSq_tc_talphaSq = splat((float)(alpha * M_s_oaSq_tc_talpha));
-        // HysteresisSTN::setParams ((float) sat, (float) width)
-        const int satIdx = std::clamp((int)(20.0f * (float)sat), 0, 20);
-        const int widthIdx = std::clamp((int)(10.0f * (float)width), 0, 10);
+        cookSat = sat;
+        cookWidth = width;
+        cookA = a;
+        if (stnActive) cookStn();
+    }
+
+    // HysteresisSTN::setParams ((float) sat, (float) width) and the input scale, from the last cook;
+    // worked out only while STN is the mode, so the other modes cost what they did
+    void cookStn()
+    {
+        const int satIdx = std::clamp((int)(20.0f * (float)cookSat), 0, 20);
+        const int widthIdx = std::clamp((int)(10.0f * (float)cookWidth), 0, 10);
         stn = kStnWeights[widthIdx][satIdx];
-        stnScale = (float)(0.7071 / a);
+        stnScale = (float)(0.7071 / cookA);
+    }
+    void setStnActive(bool on)
+    {
+        if (on && !stnActive) cookStn();
+        stnActive = on;
     }
 
     inline F2 RK2Solver(F2 H, F2 H_d)
