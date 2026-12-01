@@ -103,7 +103,7 @@ public:
         addParam(floatParam("drive", "Drive", 0.0f, 1.0f, 0.5f, "", 2));
         addParam(floatParam("sat", "Saturation", 0.0f, 1.0f, 0.5f, "", 2));
         addParam(floatParam("width", "Bias", 0.0f, 1.0f, 0.5f, "", 2));
-        addParam(choiceParam("mode", "Mode", {"RK2", "RK4", "NR4"}, 0));
+        addParam(choiceParam("mode", "Mode", {"RK2", "RK4", "NR4", "STN"}, 0));
         addParam(boolParam("loss_onoff", "Loss", true));
         addParam(floatParam("speed", "Speed", 1.0f, 50.0f, 30.0f, "ips", 2, 0.553294778f));
         addParam(floatParam("spacing", "Spacing", 0.1f, 20.0f, 0.1f, "um", 2, 0.992784381f));

@@ -11,7 +11,7 @@
 //     Coercivity.cpp), so the sound does not depend on the MPC's buffer size. Everything upstream does
 //     once per block (reading the knobs, starting a ramp, the on/off crossfade, flushing tiny filter
 //     states) happens once per control block, with the same per-sample arithmetic in between;
-//   - V1 and STN modes, NR8 and the bias oscillator are left out.
+//   - V1 mode, NR8 and the bias oscillator are left out.
 #pragma once
 
 #include "bypass.h"
@@ -60,7 +60,8 @@ struct TapeStage {
         switch (mode) {
             case kRK2: solver = kRK2; clipLevel = 8.0f; break;
             case kRK4: solver = kRK4; clipLevel = 10.0f; break;
-            default:   solver = kNR4; clipLevel = 12.5f; break;
+            case kNR4: solver = kNR4; clipLevel = 12.5f; break;
+            default:   solver = kSTN; clipLevel = 20.0f; break;
         }
     }
 
@@ -92,6 +93,7 @@ struct TapeStage {
             case kRK2: smoothing ? run<kRK2, true>(x, n) : run<kRK2, false>(x, n); break;
             case kRK4: smoothing ? run<kRK4, true>(x, n) : run<kRK4, false>(x, n); break;
             case kNR4: smoothing ? run<kNR4, true>(x, n) : run<kNR4, false>(x, n); break;
+            case kSTN: smoothing ? run<kSTN, true>(x, n) : run<kSTN, false>(x, n); break;
         }
     }
 

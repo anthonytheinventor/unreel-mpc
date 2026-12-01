@@ -10,7 +10,8 @@ Rules (port plan, section 3, and the decisions of 2026-11-30):
   2. Values outside a parameter's range are clamped, as upstream does: Dry/Wet stored as 50 to 100
      plays fully wet there, and so here; gap, spacing and thickness stored in meters clamp to their
      minimum.
-  3. Mode NR8 plays as NR4 (the closest solver the port has); STN and V1 programs are left out.
+  3. Mode NR8 plays as NR4 (the closest solver the port has); STN is the port's mode 3 (its list is RK2,
+     RK4, NR4, STN); V1 programs are left out.
   4. Keys that are not parameters (preset, os, mix_group) are ignored, and so is a PARAM with no
      value (upstream's state loader gives such a parameter its default).
   5. Program order is upstream's, with the left-out programs removed, and "Init" (every parameter at
@@ -43,7 +44,8 @@ PORT_IDS = ["outgain", "ingain", "drywet", "ifilt_onoff", "ifilt_low", "ifilt_hi
             "stereo_makeup"]
 VIS_IDS = ["vis_reel", "vis_level_in", "vis_level_out"]
 IGNORED = {"preset", "os", "mix_group"}
-MODES = ["RK2", "RK4", "NR4", "NR8", "STN", "V1"]
+MODES = ["RK2", "RK4", "NR4", "NR8", "STN", "V1"]   # upstream's list
+PORT_MODES = ["RK2", "RK4", "NR4", "STN"]           # Coercivity's
 
 info = json.loads(pathlib.Path(args.params).read_text())
 ranges = {p["id"]: p for p in info["parameters"]}
@@ -98,12 +100,14 @@ for prog in info["programs"]:
             out[pid] = DEFAULTS[pid]
     ignored_keys |= {k for k in vals if k not in PORT_IDS} - set(PORT_IDS)
     mode = int(round(out["mode"]))
-    if mode >= 4:
+    if mode == 5:
         skipped.append((prog["index"], name, MODES[mode]))
         continue
     if mode == 3:
         notes.append("mode NR8 plays as NR4")
         out["mode"] = 2.0
+    elif mode == 4:
+        out["mode"] = 3.0   # STN, the port's fourth choice
     programs.append({"upstream": prog["index"], "name": name, "vendor": vendor, "file": path.name,
                      "values": out, "notes": notes, "given": sorted(k for k in vals if k in PORT_IDS)})
 
@@ -155,12 +159,12 @@ for n, p in enumerate(programs):
         for pid in PORT_IDS:
             if pid in h:
                 hv = h[pid]
-                if pid == "mode" and hv == 3 and v[pid] == 2:
+                if pid == "mode" and (hv, v[pid]) in ((3, 2), (4, 3)):   # NR8 as NR4; STN renumbered
                     continue
                 if abs(hv - v[pid]) > 1e-4 * max(1.0, abs(hv)):
                     diffs.append(f"{pid} {v[pid]:g} (upstream {hv:g})")
     t.append(f"| {n} | {p['name']} | {p['vendor']} | {'' if p['upstream'] is None else p['upstream']} | "
-             f"{MODES[int(round(v['mode']))]} | {'; '.join(p['notes'])} | {'; '.join(diffs)} |")
+             f"{PORT_MODES[int(round(v['mode']))]} | {'; '.join(p['notes'])} | {'; '.join(diffs)} |")
 t += ["", "## Values", "", "| # | " + " | ".join(PORT_IDS) + " |", "|---|" + "---|" * len(PORT_IDS)]
 for n, p in enumerate(programs):
     t.append(f"| {n} | " + " | ".join(f"{p['values'][i]:.4g}" for i in PORT_IDS) + " |")

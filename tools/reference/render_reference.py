@@ -80,7 +80,7 @@ case("tone_tape", {"defaults": True},
 case("comp", {"defaults": True},
      ALL_OFF | {"comp_onoff": 1, "comp_amt": 6, "comp_attack": 5, "comp_release": 200}, NONLIN)
 for mi, mname in enumerate(mode_choices):
-    if mname in ("RK2", "RK4", "NR4"):
+    if mname in ("RK2", "RK4", "NR4", "STN"):
         case(f"hyst_{mname}", {"defaults": True}, ALL_OFF | {"hyst_onoff": 1, "mode": mi}, NONLIN)
         case(f"hyst_{mname}_hot", {"defaults": True},
              ALL_OFF | {"hyst_onoff": 1, "mode": mi, "drive": 0.9, "sat": 0.8, "width": 0.2},

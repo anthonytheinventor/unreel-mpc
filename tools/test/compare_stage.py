@@ -16,8 +16,8 @@ can match it closer than that. With --harness, each case is also rendered throug
 input nudged that much ("floor"), and a case passes when the port's "after" figure is within --margin
 (default 3 dB) of upstream's own floor, or below --exact (default -120 dB, where only rounding is
 left). Program cases (upstream's presets) need --harness: the values upstream holds after loading a
-program are read from it and given to the port; programs in NR8, STN or V1 mode are skipped, since
-the port does not have those modes. Without --harness a case passes below --limit (default -90 dB).
+program are read from it and given to the port; programs in NR8 or V1 mode are skipped, since the
+port does not have those modes (an upstream STN program's mode 4 lands on the port's STN, choice 3). Without --harness a case passes below --limit (default -90 dB).
 Exit code 1 if any case fails.
 """
 import argparse
@@ -90,7 +90,7 @@ for c in manifest["cases"]:
               "--out=/tmp/coercivity_values.f32", "--block=64", "--print-values", f"--program={c['base']['program']}"]
         held = dict(l.split("=", 1) for l in subprocess.run(hv, check=True, env=env, capture_output=True,
                                                              text=True).stdout.split() if "=" in l)
-        if float(held.get("mode", 0)) >= 3:
+        if float(held.get("mode", 0)) in (3.0, 5.0):   # NR8 (played as NR4 by the port) and V1
             print(f"{c['name']:44s} skipped: mode {['RK2', 'RK4', 'NR4', 'NR8', 'STN', 'V1'][int(float(held['mode']))]}")
             continue
         port_sets = ",".join(f"{k}={v}" for k, v in held.items() if k not in UPSTREAM_ONLY)

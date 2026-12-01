@@ -11,11 +11,15 @@
 //   - 1 / f3 as 1 + u + u^2 with u = 1 - f3 (|u| < 0.0033 for every setting, error under 4e-8);
 //   - the ill-condition reset also fires when M falls below -20 (upstream only checks above +20,
 //     so M runs away negative at hot input with Bias near 100 %);
-//   - V1 and STN modes, NR8 and the non-SIMD path are left out.
+//   - the STN mode (upstream's State Transition Network, HysteresisSTN.cpp and STNModel.h) in float,
+//     with tanh from exp2 (a few parts in ten million) in place of std::tanh;
+//   - V1 mode, NR8 and the non-SIMD path are left out.
 #pragma once
 
+#include "fast_math.h"
 #include "simd2.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace co {
@@ -102,8 +106,16 @@ static inline F2 hysteresisFuncPrime(F2 H_d, F2 dMdt, const HystParams& p, const
     return (H_d * (f1_p + f2_p) - dMdt * f3_p) * t.oneOverF3;
 }
 
-// Upstream's mode list starts RK2, RK4, NR4 (NR8, STN and V1 follow there; the port stops at NR4).
-enum Solver { kRK2 = 0, kRK4 = 1, kNR4 = 2 };
+// The port's Mode list: RK2, RK4, NR4, STN (upstream's has NR8 between NR4 and STN, and V1 after).
+enum Solver { kRK2 = 0, kRK4 = 1, kNR4 = 2, kSTN = 3 };
+
+#include "stn_weights.inc"
+
+static inline F2 fastTanh(F2 x)
+{
+    const F2 e = fastExp2(x * 2.88539008f);   // exp (2 x)
+    return 1.0f - 2.0f * rcp(e + 1.0f);
+}
 
 struct Hysteresis {
     float T = 1.0f / 88200.0f, Talpha = T / 1.9f, dScale = 1.75f * 88200.0f;
@@ -117,10 +129,16 @@ struct Hysteresis {
     // sr: the oversampled rate the solver runs at
     void setSampleRate(double sr)
     {
+        stnRateCorr = (float)(96.0e3 / sr);
         T = (float)(1.0 / sr);
         Talpha = (float)(1.0 / sr / 1.9);
         dScale = (float)(1.75 * sr);   // (1 + 0.75) / T in upstream's derivative
     }
+
+    // STN: the network for the present Bias and Saturation steps, upstream's input scale (0.7071 / a)
+    // and its sample-rate correction (the models were trained at 96 kHz)
+    const float* stn = kStnWeights[0][0];
+    float stnScale = 1.0f, stnRateCorr = 1.0f;
 
     // HysteresisProcessing::cook in double, then rounded to float. width here is 1 - the Bias knob,
     // as HysteresisProcessor passes it.
@@ -141,6 +159,11 @@ struct Hysteresis {
         p.M_s_oa_talpha = splat((float)(alpha * M_s_oa));
         p.M_s_oaSq_tc_talpha = splat((float)M_s_oaSq_tc_talpha);
         p.M_s_oaSq_tc_talphaSq = splat((float)(alpha * M_s_oaSq_tc_talpha));
+        // HysteresisSTN::setParams ((float) sat, (float) width)
+        const int satIdx = std::clamp((int)(20.0f * (float)sat), 0, 20);
+        const int widthIdx = std::clamp((int)(10.0f * (float)width), 0, 10);
+        stn = kStnWeights[widthIdx][satIdx];
+        stnScale = (float)(0.7071 / a);
     }
 
     inline F2 RK2Solver(F2 H, F2 H_d)
@@ -178,6 +201,35 @@ struct Hysteresis {
         return M;
     }
 
+    // HysteresisProcessing::STNSolver: inputs H, H_d, H_n1, H_d_n1 (the derivatives scaled by 1 / 60000,
+    // all four by 0.7071 / a) and M_n1; the network gives the change of M
+    inline F2 STNSolver(F2 H, F2 H_d)
+    {
+        constexpr float kDiffMakeup = (float)(1.0 / 6.0e4);
+        const F2 in[5] = {H * stnScale, (H_d * kDiffMakeup) * stnScale, H_n1 * stnScale,
+                          (H_d_n1 * kDiffMakeup) * stnScale, M_n1};
+        const float* w1 = stn;          // 5 x 4
+        const float* b1 = stn + 20;
+        const float* w2 = stn + 24;     // 4 x 4
+        const float* b2 = stn + 40;
+        const float* w3 = stn + 44;     // 4
+        const float b3 = stn[48];
+        F2 h1[4], h2[4];
+        for (int j = 0; j < 4; ++j) {
+            F2 acc = in[0] * w1[j];
+            for (int i = 1; i < 5; ++i) acc += in[i] * w1[i * 4 + j];
+            h1[j] = fastTanh(acc + b1[j]);
+        }
+        for (int j = 0; j < 4; ++j) {
+            F2 acc = h1[0] * w2[j];
+            for (int i = 1; i < 4; ++i) acc += h1[i] * w2[i * 4 + j];
+            h2[j] = fastTanh(acc + b2[j]);
+        }
+        F2 out = h2[0] * w3[0];
+        for (int j = 1; j < 4; ++j) out += h2[j] * w3[j];
+        return (out + b3) * stnRateCorr + M_n1;
+    }
+
     template <Solver solver>
     inline F2 process(F2 H)
     {
@@ -187,6 +239,7 @@ struct Hysteresis {
             case kRK2: M = RK2Solver(H, H_d); break;
             case kRK4: M = RK4Solver(H, H_d); break;
             case kNR4: M = NRSolver<4>(H, H_d); break;
+            case kSTN: M = STNSolver(H, H_d); break;
         }
         // Ill condition, per lane: NaN, above +20 (upstream) or below -20 (added here)
         const I2 ill = (M != M) | (M > upperLim) | (M < -upperLim);

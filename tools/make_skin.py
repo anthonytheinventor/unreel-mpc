@@ -95,7 +95,11 @@ PLATE_N, PANEL_N = (40, 8, 1240, 206), (40, 214, 1240, 620)
 ROWS_1 = [(289, 300)]              # (title center y, slot y)
 ROWS_N = [(236, 248), (424, 436)]
 DECK_KEY_Y, DECK_KEY_TITLE = 492, 474
-DECK_LEFT_KEYS = [80 + 91 * i for i in range(6)]   # Mode x3, then Tape, Loss, Wow/Flutter
+DECK_LEFT_KEYS = [80 + 91 * i for i in range(6)]   # the first three places held the Mode keys; then Tape, Loss, Wow/Flutter
+# The four Mode keys share the span three full-size keys took (x 80 to 348): 64 px caps, 4 px apart.
+MODE_KEY_W = 64
+MODE_STEP = MODE_KEY_W + 4
+MODE_KEY_IMG = (MODE_KEY_W + 2 * KEY_PAD[0], KEY_IMG[1])          # 68 x 78
 # The Q-Link group rectangles: each encloses its block's title and slots with even gaps.
 RECTS_1 = ["70 279 564 180", "646 279 564 180", "70 466 564 112", "646 466 564 112"]
 RECTS_N = ["70 228 564 178", "646 228 564 178", "70 416 564 178", "646 416 564 178"]
@@ -157,7 +161,9 @@ PARAM_NAMES = {
     45: "Stereo Makeup", 46: "Reel", 47: "Level In", 48: "Level Out",
 }
 P_MODE, P_AZIMUTH, P_REEL, P_LEVEL_IN, P_LEVEL_OUT = 19, 25, 46, 47, 48
-MODE_CHOICES = ["RK2", "RK4", "NR4"]
+MODE_CHOICES = ["RK2", "RK4", "NR4", "STN"]
+MODE_KEYS_X = [DECK_LEFT_KEYS[0] + MODE_STEP * i for i in range(len(MODE_CHOICES))]
+assert MODE_KEYS_X[-1] + MODE_KEY_W == DECK_LEFT_KEYS[2] + KEY_W, "the Mode keys must fill the span of the first three key places"
 
 # Stage switch -> the controls that do nothing while it is off (src/Coercivity.cpp). Mid/Side is
 # not one: Balance and Stereo Makeup act with it on or off.
@@ -1227,7 +1233,7 @@ def key_font(px, q):
     return _key_fonts[key]
 
 
-def key_caption(size, caption, color, dif, q):
+def key_caption(size, caption, color, dif, q, w=KEY_W):
     """A key's legend, paint-filled into the cap (an RGBA layer in drawing px at q x): D-DIN Bold,
     shrunk in half-pixel steps until it fits the cap. The paint takes a little of the cap's shading."""
     track = 0.7
@@ -1236,12 +1242,12 @@ def key_caption(size, caption, color, dif, q):
     while px > 9.0:
         f = key_font(px, q)
         widths = [probe.textlength(ch, font=f) for ch in caption]
-        if (sum(widths) + track * q * (len(caption) - 1)) / q <= KEY_CAPTION_MAX:
+        if (sum(widths) + track * q * (len(caption) - 1)) / q <= KEY_CAPTION_MAX - (KEY_W - w):
             break
         px -= 0.5
     m = Image.new("L", size, 0)
     d = ImageDraw.Draw(m)
-    x = (KEY_PAD[0] + KEY_W / 2) * q - (sum(widths) + track * q * (len(caption) - 1)) / 2
+    x = (KEY_PAD[0] + w / 2) * q - (sum(widths) + track * q * (len(caption) - 1)) / 2
     for ch, wch in zip(caption, widths):
         d.text((x, KEY_CAPTION_Y * q), ch, font=f, fill=255, anchor="lm")
         x += wch + track * q
@@ -1249,17 +1255,20 @@ def key_caption(size, caption, color, dif, q):
     return rgba(np.array(color, float)[None, None, :] * paint[:, :, None], as_arr(m))
 
 
-def key_image(on, lamp=AMBER, caption=None, color=CREAM, q=4):
+def key_image(on, lamp=AMBER, caption=None, color=CREAM, q=4, w=KEY_W):
     """A transport-style key: a molded dark cap with a lamp lens let into it along the top. Lit, the
     lens is hottest in the middle and its light spills onto the cap. The caption is printed into the
-    cap below the lens (in the picture, so the MPC needs no live text for it)."""
+    cap below the lens (in the picture, so the MPC needs no live text for it). w: the cap's width
+    (the Mode keys are narrower); the lens keeps its share of it."""
     px, py = KEY_PAD
-    n = (KEY_IMG[0] * q, KEY_IMG[1] * q)
-    x0, y0, x1, y1 = px * q, py * q, (px + KEY_W) * q, (py + KEY_H) * q
+    size = (w + 2 * px, KEY_IMG[1])
+    n = (size[0] * q, size[1] * q)
+    x0, y0, x1, y1 = px * q, py * q, (px + w) * q, (py + KEY_H) * q
+    inset = 10 * w // KEY_W
     capm = Image.new("L", n, 0)
     ImageDraw.Draw(capm).rounded_rectangle((x0, y0, x1 - 1, y1 - 1), 6 * q, fill=255)
     lensm = Image.new("L", n, 0)
-    lx0, ly0, lx1, ly1 = x0 + 10 * q, y0 + 9 * q, x1 - 10 * q, y0 + 21 * q
+    lx0, ly0, lx1, ly1 = x0 + inset * q, y0 + 9 * q, x1 - inset * q, y0 + 21 * q
     ImageDraw.Draw(lensm).rounded_rectangle((lx0, ly0, lx1, ly1), 3 * q, fill=255)
     A, L = as_arr(capm), as_arr(lensm.filter(ImageFilter.GaussianBlur(0.4 * q)))
     img = Image.new("RGBA", n, (0, 0, 0, 0))
@@ -1289,8 +1298,8 @@ def key_image(on, lamp=AMBER, caption=None, color=CREAM, q=4):
     rgb = rgb * (1.0 - L)[:, :, None] + lens * L[:, :, None]
     img.alpha_composite(rgba(rgb, A))
     if caption:
-        engrave(img, key_caption(n, caption, color, dif, q), depth=max(1, q // 2))
-    return img.resize(KEY_IMG, Image.LANCZOS)
+        engrave(img, key_caption(n, caption, color, dif, q, w), depth=max(1, q // 2))
+    return img.resize(size, Image.LANCZOS)
 
 
 def key_slug(caption):
@@ -1321,8 +1330,8 @@ def key_pictures():
             images[key_file(cap, "on_dim")] = faded(on)
             images[key_file(cap, "off_dim")] = faded(key_image(False, caption=cap))
     for cap in MODE_CHOICES:
-        images[key_file(cap, "on")] = key_image(True, WHITE_LAMP, caption=cap)
-        images[key_file(cap, "off")] = key_image(False, WHITE_LAMP, caption=cap, color=CAPTION_OFF)
+        images[key_file(cap, "on")] = key_image(True, WHITE_LAMP, caption=cap, w=MODE_KEY_W)
+        images[key_file(cap, "off")] = key_image(False, WHITE_LAMP, caption=cap, color=CAPTION_OFF, w=MODE_KEY_W)
     return images
 
 
@@ -1415,8 +1424,8 @@ def layout(page):
             for i, cell in enumerate(cells):
                 out.append(dict(cell, box=(BLOCK_X[b] + i * CELL, ROWS_1[0][1], CELL, SLOT_H), group=b, pos=i))
         ky = DECK_KEY_Y
-        out.append({"w": "mode", "pid": P_MODE, "box": (DECK_LEFT_KEYS[0] - KEY_PAD[0], ky - KEY_PAD[1], 2 * 91 + KEY_IMG[0], KEY_IMG[1]),
-                    "group": 2, "pos": 0, "keys": [(DECK_LEFT_KEYS[i], ky) for i in range(3)]})
+        out.append({"w": "mode", "pid": P_MODE, "box": (MODE_KEYS_X[0] - KEY_PAD[0], ky - KEY_PAD[1], MODE_KEYS_X[-1] - MODE_KEYS_X[0] + MODE_KEY_IMG[0], KEY_IMG[1]),
+                    "group": 2, "pos": 0, "keys": [(x, ky) for x in MODE_KEYS_X], "kw": MODE_KEY_W})
         for i, cell in enumerate(DECK_STAGE_KEYS):
             kx = DECK_LEFT_KEYS[3 + i]
             out.append(dict(cell, box=(kx - KEY_PAD[0], ky - KEY_PAD[1]) + KEY_IMG, group=2, pos=1 + i, key=(kx, ky)))
@@ -1510,7 +1519,7 @@ def draw_page(page, with_deco=True):
             do.rounded_rectangle((sc(x + BLANK_BOX[0]), sc(y + BLANK_BOX[1]), sc(x + BLANK_BOX[2]), sc(y + BLANK_BOX[3])), sc(4), fill=120)
         else:
             for kx, ky in c.get("keys", [c.get("key")]):
-                do.rounded_rectangle((sc(kx), sc(ky), sc(kx + KEY_W), sc(ky + KEY_H)), sc(6), fill=200)
+                do.rounded_rectangle((sc(kx), sc(ky), sc(kx + c.get("kw", KEY_W)), sc(ky + KEY_H)), sc(6), fill=200)
     if first:
         bx, by, bw, bh = BADGE
         do.rectangle((sc(bx), sc(by), sc(bx + bw), sc(by + bh)), fill=150)
@@ -1523,7 +1532,7 @@ def draw_page(page, with_deco=True):
         for b, (title, _) in enumerate(DECK_BLOCKS):
             header(d, dl, BLOCK_X[b], ROWS_1[0][0], BLOCK_W, title)
         left = DECK_LEFT_KEYS
-        header(d, dl, left[0], DECK_KEY_TITLE, left[2] + KEY_W - left[0], "MODE")
+        header(d, dl, MODE_KEYS_X[0], DECK_KEY_TITLE, MODE_KEYS_X[-1] + MODE_KEY_W - MODE_KEYS_X[0], "MODE")
         header(d, dl, left[3], DECK_KEY_TITLE, left[5] + KEY_W - left[3], "STAGES")
         header(d, dl, BLOCK_X[1], DECK_KEY_TITLE, BLOCK_W, "STAGES")
         text(dl, (640, 596), "   ›   ".join(FLOW), ddin(11.5), MUTED, tracking=1.2)
@@ -1614,7 +1623,7 @@ def mode_def(w, h):
     children = [focus_entry(w, h)]
     for i, cap in enumerate(MODE_CHOICES):
         children.append(G.entry("mode %d" % i, "Button", G.button_data(key_file(cap, "on"), key_file(cap, "off"), i, len(MODE_CHOICES)),
-                                "%d 0 %d %d" % ((91 * i,) + KEY_IMG), "No", "Show", "Always"))
+                                "%d 0 %d %d" % ((MODE_STEP * i,) + MODE_KEY_IMG), "No", "Show", "Always"))
     return G.component_definition(G.control_actions("menu overlay", double_click=False), children, "00000000")
 
 
@@ -1896,6 +1905,7 @@ def main():
     for pi, page in enumerate(PAGES):
         shots.append(("page_%d_%s" % (pi + 1, page["name"].lower()), pi, {}, {}))
     shots.append(("page_1_deck_stages_off", 0, {15: 0.0, 26: 0.0, 7: 0.0}, {}))
+    shots.append(("page_1_deck_mode_stn", 0, {P_MODE: 1.0}, {}))
     moving = {P_REEL: REEL_FRAMES // 3, P_LEVEL_IN: 38, P_LEVEL_OUT: 41}
     shots.append(("page_1_deck_moving", 0, {}, moving))
     shots.append(("page_4_console_moving", 3, {}, moving))

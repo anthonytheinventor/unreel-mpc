@@ -4285,7 +4285,7 @@
                                         "onImage": "key_rk2_on.png",
                                         "offImage": "key_rk2_off.png",
                                         "buttonId": 0,
-                                        "numButtonsInGroup": 3,
+                                        "numButtonsInGroup": 4,
                                         "handleName": "Data",
                                         "gestureBehaviour": "Instant"
                                     }
@@ -4300,7 +4300,7 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "Always",
                                     "boundsType": "Absolute",
-                                    "bounds": "0 0 90 78"
+                                    "bounds": "0 0 68 78"
                                 }
                             },
                             {
@@ -4314,7 +4314,7 @@
                                         "onImage": "key_rk4_on.png",
                                         "offImage": "key_rk4_off.png",
                                         "buttonId": 1,
-                                        "numButtonsInGroup": 3,
+                                        "numButtonsInGroup": 4,
                                         "handleName": "Data",
                                         "gestureBehaviour": "Instant"
                                     }
@@ -4329,7 +4329,7 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "Always",
                                     "boundsType": "Absolute",
-                                    "bounds": "91 0 90 78"
+                                    "bounds": "68 0 68 78"
                                 }
                             },
                             {
@@ -4343,7 +4343,7 @@
                                         "onImage": "key_nr4_on.png",
                                         "offImage": "key_nr4_off.png",
                                         "buttonId": 2,
-                                        "numButtonsInGroup": 3,
+                                        "numButtonsInGroup": 4,
                                         "handleName": "Data",
                                         "gestureBehaviour": "Instant"
                                     }
@@ -4358,7 +4358,36 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "Always",
                                     "boundsType": "Absolute",
-                                    "bounds": "182 0 90 78"
+                                    "bounds": "136 0 68 78"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "mode 3",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "key_stn_on.png",
+                                        "offImage": "key_stn_off.png",
+                                        "buttonId": 3,
+                                        "numButtonsInGroup": 4,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "204 0 68 78"
                                 }
                             }
                         ]
@@ -4590,7 +4619,8 @@
                 "value": [
                     "RK2",
                     "RK4",
-                    "NR4"
+                    "NR4",
+                    "STN"
                 ]
             },
             {
