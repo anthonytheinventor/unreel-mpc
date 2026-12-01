@@ -7,6 +7,8 @@ renders made by `tools/reference` from upstream's processor. Nothing here ships 
 |---|---|
 | `render_port.cpp` | Renders a raw stereo float32 file through the plugin class (no VST host), with parameters set by id, a chosen block size, and `--upstream-startup` to imitate the 50 ms gain ramps upstream's mid/side stage applies at the start |
 | `compare_stage.py` | Renders the reference cases whose names start with the given prefixes and prints the error against upstream; with `--harness` it also measures upstream's own floor and passes a case within 3 dB of it |
+| `cbhost.c` | A host that logs the plugin's calls at real-time pace: the latency the plugin reports, and when it tells the host of a change |
+| `cbsync.c` | A host with a tempo: checks the wow and flutter sync menus step by step |
 
 ## Build
 
