@@ -161,6 +161,7 @@ PARAM_NAMES = {
     45: "Stereo Makeup", 46: "Reel", 47: "Level In", 48: "Level Out", 49: "Oversampling",
     50: "Flutter Sync", 51: "Wow Sync",
 }
+STEP_ENDS = {50: ("FREE", "1/1"), 51: ("FREE", "8 BARS")}
 # Choice parameters' entries, for the menu overlay and the Q-Link knob's steps (src/Coercivity.cpp)
 CHOICES = {
     19: None,   # MODE_CHOICES, below
@@ -178,7 +179,7 @@ assert MODE_KEYS_X[-1] + MODE_KEY_W == DECK_LEFT_KEYS[2] + KEY_W, "the Mode keys
 STAGES = {
     15: ("Tape", [16, 17, 18]),
     20: ("Loss", [21, 22, 23, 24, 25]),
-    26: ("WowFlutter", [27, 28, 29, 30, 31, 32]),
+    26: ("WowFlutter", [27, 28, 29, 30, 31, 32, 50, 51]),
     7: ("Tone", [8, 9, 10]),
     11: ("Comp", [12, 13, 14]),
     39: ("Chew", [40, 41, 42]),
@@ -189,7 +190,8 @@ GOVERNOR = {p: sw for sw, (_, ps) in STAGES.items() for p in ps}
 
 
 def K(pid, caption, kind="uni"):
-    """A knob. kind: uni (0 .. 10 scale), bi (center mark, - / + ends), speed (tape speed marks)."""
+    """A knob. kind: uni (0 .. 10 scale), bi (center mark, - / + ends), speed (tape speed marks),
+    steps (a choice: one tick per entry, the first and last named; the menu overlay on a double tap)."""
     return {"w": "knob", "pid": pid, "cap": caption, "kind": kind}
 
 
@@ -211,7 +213,7 @@ PAGES = [
         ("FLUTTER", [B(26, "WOW/FLUT"), K(28, "DEPTH"), K(27, "RATE"), None]),
         ("WOW", [K(30, "DEPTH"), K(29, "RATE"), K(31, "VARIANCE"), K(32, "DRIFT")]),
         ("CHEW", [B(39, "CHEW"), K(40, "DEPTH"), K(41, "FREQUENCY"), K(42, "VARIANCE")]),
-        ("SIGNAL PATH", "flow"),
+        ("SYNC", [K(50, "FLUTTER", "steps"), K(51, "WOW", "steps"), None, None]),
     ]},
     {"name": "LOSS", "view": (2.0, (640, 223)), "blocks": [
         ("HEAD LOSS", [B(20, "LOSS"), K(21, "SPEED", "speed"), K(24, "GAP"), K(25, "AZIMUTH", "bi")]),
@@ -226,24 +228,6 @@ PAGES = [
         ("STEREO", [B(43, "MID/SIDE"), K(44, "BALANCE", "bi"), B(45, "MAKEUP"), B(49, "LIN PHASE")]),
     ]},
 ]
-# The sync menus: a small window at the right end of a block's title on MOTION, touch only (not on
-# a Q-Link, so turning a knob never steps through them). Tapping it opens the menu overlay.
-SYNC_MENUS = {"MOTION": [(0, 50), (1, 51)]}   # page -> (block, parameter)
-SYNC_W = 132                       # the whole menu: "SYNC", the window, the caret
-SYNC_WIN = (44, 18)                # the window's left edge inside it, and its height
-SYNC_DY = 2                        # the window's center below the title line (clear of the Q-Link rectangle's top)
-SYNC_TOUCH = (-7, 22)              # the touch area: its top relative to the title line, its height (inside the rectangle)
-
-
-def sync_menus(page):
-    """(pid, x0, y): each sync menu's left edge and the title line's y."""
-    out = []
-    for b, pid in SYNC_MENUS.get(page["name"], []):
-        x1 = BLOCK_X[b % 2] + BLOCK_W - 6
-        out.append((pid, x1 - SYNC_W, ROWS_N[b // 2][0]))
-    return out
-
-
 FLOW = ["IN", "FILTERS", "M/S", "TONE", "COMP", "TAPE", "CHEW", "DEGRADE", "WOW/FLUT", "LOSS", "OUT"]
 QLINK_FIRST = [13, 9, 5, 1]        # "RowTopDown": banks 13-16, 9-12, 5-8, 1-4 = blocks in reading order
 
@@ -1381,9 +1365,19 @@ def blank_plate():
     return down(img)
 
 
-def scale_ring(d, cx, cy, kind):
+def scale_ring(d, cx, cy, kind, pid=None):
     """The engraved scale around a knob (baked into the page). cx, cy in final px."""
     f = ddin(11, bold=False)
+    if kind == "steps":
+        n = len(CHOICES[pid])
+        for i in range(n):
+            a = math.radians(-SWEEP + 2 * SWEEP * i / (n - 1) - 90)
+            d.line((sc(cx + 51 * math.cos(a)), sc(cy + 51 * math.sin(a)), sc(cx + 58 * math.cos(a)), sc(cy + 58 * math.sin(a))),
+                   fill=CREAM + (255,), width=sc(1.6))
+        for t, lab in zip((0.0, 1.0), STEP_ENDS[pid]):
+            a = math.radians(-SWEEP + 2 * SWEEP * t - 90)
+            text(d, (cx + 66 * math.cos(a), cy + 66 * math.sin(a) + 1), lab, f, MUTED)
+        return
     for i in range(11):
         a = math.radians(-SWEEP + 2 * SWEEP * i / 10 - 90)
         major = i in (0, 5, 10)
@@ -1405,44 +1399,15 @@ def scale_ring(d, cx, cy, kind):
         d.polygon([(sc(cx), sc(cy - 60)), (sc(cx - 4), sc(cy - 67)), (sc(cx + 4), sc(cy - 67))], fill=OXIDE + (255,))
 
 
-def header(d, dl, x, y, w, title, reserve=0):
-    """An engraved block title (onto the lettering layer dl) with a milled groove either side;
-    reserve: px kept free at the right end (a sync menu)."""
+def header(d, dl, x, y, w, title):
+    """An engraved block title (onto the lettering layer dl) with a milled groove either side."""
     f = ddin(15)
     tw = text_w(dl, title, f, 2.0)
     text(dl, (x + w / 2, y), title, f, CREAM, tracking=2.0)
-    for a, b in ((x + 6, x + w / 2 - tw / 2 - 12), (x + w / 2 + tw / 2 + 12, x + w - 6 - reserve)):
+    for a, b in ((x + 6, x + w / 2 - tw / 2 - 12), (x + w / 2 + tw / 2 + 12, x + w - 6)):
         if b > a:
             d.line((sc(a), sc(y) - 1, sc(b), sc(y) - 1), fill=RULE_LO + (255,), width=S)
             d.line((sc(a), sc(y) + S - 1, sc(b), sc(y) + S - 1), fill=RULE_HI + (150,), width=1)
-
-
-def sync_window(d, dl, x0, y):
-    """A sync menu's fixed parts: "SYNC" engraved, a recessed window for the live choice, a caret."""
-    text(dl, (x0 + SYNC_WIN[0] / 2, y), "SYNC", ddin(12), MUTED, tracking=1.4)
-    wx0, wx1 = x0 + SYNC_WIN[0], x0 + SYNC_W
-    wy0, wy1 = y + SYNC_DY - SYNC_WIN[1] / 2, y + SYNC_DY + SYNC_WIN[1] / 2
-    d.rounded_rectangle((sc(wx0), sc(wy0), sc(wx1), sc(wy1)), sc(4), fill=PANEL_LO + (255,), outline=RULE_LO + (255,), width=S)
-    d.line((sc(wx0 + 4), sc(wy1) + S, sc(wx1 - 4), sc(wy1) + S), fill=RULE_HI + (150,), width=1)
-    cx, cy = wx1 - 10, y + SYNC_DY
-    d.polygon([(sc(cx - 4), sc(cy - 2)), (sc(cx + 4), sc(cy - 2)), (sc(cx), sc(cy + 3))], fill=MUTED + (255,))
-
-
-def sync_label_box():
-    """The live choice inside a sync menu entry (whose top is SYNC_TOUCH[0] from the title line)."""
-    top = SYNC_DY - SYNC_WIN[1] // 2 - SYNC_TOUCH[0]
-    return (SYNC_WIN[0] + 2, top, SYNC_W - SYNC_WIN[0] - 20, SYNC_WIN[1])
-
-
-def sync_def():
-    label = G.obj(("version", 1),
-                  ("textStyle", G.obj(("version", 1),
-                                      ("font", G.obj(("version", 1), ("name", "Roboto"), ("style", "Regular"), ("height", 15.0))),
-                                      ("colour", argb(CREAM)), ("justification", "horizontallyCentred verticallyCentred"),
-                                      ("case", "Original"))),
-                  ("type", "Value"), ("handleName", "Data"))
-    children = [G.entry("value", "Label", label, "%d %d %d %d" % sync_label_box(), "No", "Show", "Always")]
-    return G.component_definition([G.action("Mouse Down", "Show Overlay", "Data", "menu overlay")], children, "00000000")
 
 
 def flow_block(d, x, y):
@@ -1592,19 +1557,16 @@ def draw_page(page, with_deco=True):
         header(d, dl, BLOCK_X[1], DECK_KEY_TITLE, BLOCK_W, "STAGES")
         text(dl, (640, 596), "   ›   ".join(FLOW), ddin(11.5), MUTED, tracking=1.2)
     else:
-        synced = {b for b, _ in SYNC_MENUS.get(page["name"], [])}
         for b, (title, cells_) in enumerate(page["blocks"]):
             x, (hy, sy) = BLOCK_X[b % 2], ROWS_N[b // 2]
-            header(d, dl, x, hy, BLOCK_W, title, reserve=SYNC_W + 8 if b in synced else 0)
+            header(d, dl, x, hy, BLOCK_W, title)
             if cells_ == "flow":
                 flow_block(dl, x, sy)
-    for _, x0, y in sync_menus(page):
-        sync_window(d, dl, x0, y)
     if with_deco:
         for c in cells:
             if c["w"] == "knob":
                 cx, cy = knob_center(c)
-                scale_ring(dl, cx, cy, c["kind"])
+                scale_ring(dl, cx, cy, c["kind"], c["pid"])
                 text(dl, (cx, c["box"][1] + 121), c["cap"], ddin(15), CREAM, tracking=1.4)
     engrave(img, layer)
     # the machine last: on page 1 the reels stand in front of the panel's top edge and titles
@@ -1648,7 +1610,7 @@ def film_entry(name, image, frames, pid, box):
     return G.entry(name, "Image", data, "%d %d %d %d" % box, "No", "Show", "Always")
 
 
-def knob_def(bipolar, switch=None):
+def knob_def(bipolar, switch=None, overlay=None):
     """A knob slot: focus ring, the film-strip knob and the live read-out. With a stage switch, a
     lit knob and read-out valid while it is on and a dim pair valid while it is off."""
     kb = "%d %d %d %d" % (KNOB_POS[0], KNOB_POS[1], KNOB, KNOB)
@@ -1662,7 +1624,8 @@ def knob_def(bipolar, switch=None):
     for suffix, _, color, inv in looks:
         children.append(G.entry("value" + suffix, "Label", value_label_data(argb(color), 17.0), vb,
                                 "No", "Show", "Always", invalidating=inv))
-    return G.component_definition(G.control_actions("knob overlay bipolar" if bipolar else "knob overlay"), children, "00000000")
+    overlay = overlay or ("knob overlay bipolar" if bipolar else "knob overlay")
+    return G.component_definition(G.control_actions(overlay), children, "00000000")
 
 
 def key_def(w, h, bx, caption, switch=None):
@@ -1738,8 +1701,9 @@ def build_tui():
             sw = GOVERNOR.get(pid)
             if c["w"] == "knob":
                 bi = c["kind"] == "bi"
-                dname = ("cvKnobBi" if bi else "cvKnob") + (" dim %s" % STAGES[sw][0] if sw is not None else "")
-                defs.setdefault(dname, knob_def(bi, sw))
+                steps = c["kind"] == "steps"
+                dname = ("cvKnobStep" if steps else "cvKnobBi" if bi else "cvKnob") + (" dim %s" % STAGES[sw][0] if sw is not None else "")
+                defs.setdefault(dname, knob_def(bi, sw, "menu overlay" if steps else None))
             elif c["w"] == "mode":
                 dname = "cvMode"
                 defs.setdefault(dname, mode_def(w, h))
@@ -1749,12 +1713,6 @@ def build_tui():
                 defs.setdefault(dname, key_def(w, h, bx, c["cap"], sw))
             children.append(G.entry(PARAM_NAMES[pid], dname, G.obj(("version", 1), ("handleName", "Data")), "%d %d %d %d" % c["box"],
                                     "Yes", "Hide", "Always", remap=[("Data", "Parameter %d" % pid)]))
-        for pid, x0, y in sync_menus(page):   # after the controls, so a touch on its area lands here
-            referenced.add(pid)
-            defs.setdefault("cvSync", sync_def())
-            box = (x0, y + SYNC_TOUCH[0], SYNC_W, SYNC_TOUCH[1])
-            children.append(G.entry(PARAM_NAMES[pid], "cvSync", G.obj(("version", 1), ("handleName", "Data")), "%d %d %d %d" % box,
-                                    "No", "Hide", "Always", remap=[("Data", "Parameter %d" % pid)]))
         rects = list(RECTS_1 if first else RECTS_N)
         groups_used = {c["group"] for c in cells if c["w"] != "blank"}
         rects = [r if g in groups_used else "0 0 0 0" for g, r in enumerate(rects)]
@@ -1864,11 +1822,6 @@ def compose(page, images, params, values=None, frames=None):
         else:
             kx, ky = c["key"]
             img.alpha_composite(images[key_file(c["cap"], ("on" if on(pid) else "off") + ("_dim" if dim else ""))], (kx - KEY_PAD[0], ky - KEY_PAD[1]))
-    sf = preview_font(15, "Regular")
-    for pid, x0, y in sync_menus(page):
-        lx, ly, lw, lh = sync_label_box()
-        choice = CHOICES[pid][int(round(val(pid) * (len(CHOICES[pid]) - 1)))]
-        d.text((x0 + lx + lw / 2, y + SYNC_TOUCH[0] + ly + lh / 2), choice, font=sf, fill=CREAM, anchor="mm")
     return img.convert("RGB")
 
 
@@ -1915,7 +1868,6 @@ def check_pages():
         if len(pids) != len(set(pids)):
             sys.exit("make_skin: page %s shows a parameter twice" % page["name"])
         shown.update(pids)
-    shown.update(pid for page in PAGES for pid, _, _ in sync_menus(page))
     missing = sorted((set(range(46)) | {49, 50, 51}) - shown)
     if missing:
         sys.exit("make_skin: parameters not on any page: " + ", ".join(PARAM_NAMES[p] for p in missing))
