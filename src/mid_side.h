@@ -12,11 +12,25 @@
 #include "smoothed_value.h"
 
 #include <cmath>
+#include <limits>
 
 namespace co {
 
 // juce::Decibels::decibelsToGain (float, -100 dB floor)
 inline float dbToGain(float db) { return db > -100.0f ? std::pow(10.0f, db * 0.05f) : 0.0f; }
+
+// dbToGain of the last value asked for, worked out again only when the value changes
+struct DbMemo {
+    float db = std::numeric_limits<float>::quiet_NaN(), g = 0.0f;
+    float operator()(float d)
+    {
+        if (!(d == db)) {
+            db = d;
+            g = dbToGain(d);
+        }
+        return g;
+    }
+};
 
 // juce::dsp::Gain with a 50 ms ramp: a linear SmoothedValue<float> from 0
 struct RampedGain {
@@ -26,7 +40,8 @@ struct RampedGain {
         gain = Smoothed<float, false>();
         gain.reset(sampleRate, 0.05);
     }
-    void setGainDecibels(float db) { gain.setTargetValue(dbToGain(db)); }
+    DbMemo toGain;
+    void setGainDecibels(float db) { gain.setTargetValue(toGain(db)); }
 };
 
 struct MidSide {
@@ -57,7 +72,7 @@ struct MidSide {
     // MidSideProcessor::processInput, n frames
     void processInput(F2* x, int n)
     {
-        const float m3 = dbToGain(-3.0f);
+        const float m3 = minus3_(-3.0f);
         for (int i = 0; i < n; ++i) {
             float l = x[i][0], r = x[i][1];
             if (curMS) {
@@ -103,7 +118,7 @@ struct MidSide {
 
     void processOutput(F2* x, int n)
     {
-        const float p3 = dbToGain(3.0f);
+        const float p3 = plus3_(3.0f);
         for (int i = 0; i < n; ++i) {
             float l = x[i][0], r = x[i][1];
             if (makeup) {
@@ -138,6 +153,7 @@ struct MidSide {
     }
 
     bool pendingSwitch = false;
+    DbMemo minus3_, plus3_;
 };
 
 } // namespace co

@@ -49,6 +49,9 @@ struct WowFlutter {
     float fPhase1 = 0.0f, fPhase2 = 0.0f, fPhase3 = 0.0f;
     float fDelta1 = 0.0f, fDelta2 = 0.0f, fDelta3 = 0.0f;
     float fAmp1 = 0.0f, fAmp2 = 0.0f, fAmp3 = 0.0f, fDc = 0.0f;
+    // the knob curves of the last values seen (NaN: none yet)
+    float kWowDepthK = NAN, kCurDepthWow = 0.0f, kWowRateK = NAN, kWowFreq = 0.0f, kWowVarK = NAN, kWowVarA = 0.0f;
+    float kFlutterDepthK = NAN, kCurDepthFlutter = 0.0f, kFlutterRateK = NAN, kFlutterFreq = 0.0f;
 
     void prepare(double sampleRate, bool onNow)
     {
@@ -89,26 +92,29 @@ struct WowFlutter {
     void startBlock(bool onNow, float wowDepthK, float wowRateK, float wowVarK, float wowDriftK,
                     float flutterDepthK, float flutterRateK)
     {
-        const float curDepthWow = powf(wowDepthK, 3.0f);
-        const float wowFreq = powf(4.5f, wowRateK) - 1.0f;
+        if (!(wowDepthK == kWowDepthK)) { kWowDepthK = wowDepthK; kCurDepthWow = powf(wowDepthK, 3.0f); }
+        if (!(wowRateK == kWowRateK)) { kWowRateK = wowRateK; kWowFreq = powf(4.5f, wowRateK) - 1.0f; }
+        const float curDepthWow = kCurDepthWow;
+        const float wowFreq = kWowFreq;
         // WowProcess::prepareBlock
         wowDepth.setTargetValue(std::max(kDepthSlewMin, curDepthWow));
-        const float freqAdjust = wowFreq * (1.0f + std::pow(driftRand.nextFloat(), 1.25f) * wowDriftK);
+        // pow (r, 1.25) is finite and not negative, so times a Drift of 0 it is +0 and the sum is 1
+        const float r = driftRand.nextFloat();
+        const float freqAdjust = wowFreq * (wowDriftK == 0.0f ? 1.0f : 1.0f + std::pow(r, 1.25f) * wowDriftK);
         wowDelta = kTwoPi * freqAdjust / fs;
-        // OHProcess::prepareBlock: a block of normal noise (chowdsp::Noise, gain 1 / 2.33)
-        const float gain = 1.0f / 2.33f;
-        for (float& v : ohNoise) {
-            const float radius = std::sqrt(-2.0f * std::log(1.0f - noiseRand.nextFloat()));
-            const float theta = kTwoPi * noiseRand.nextFloat();
-            v = 0.0f + (radius * std::sin(theta) / 1.41421356f) * gain;
-        }
-        const float a = std::pow(wowVarK, 1.25f);
+        if (!(wowVarK == kWowVarK)) { kWowVarK = wowVarK; kWowVarA = std::pow(wowVarK, 1.25f); }
+        const float a = kWowVarA;
         ohAmt = a;
         ohDamping = a * 20.0f + 1.0f;
         ohMean = a;
         // FlutterProcess::prepareBlock
-        const float curDepthFlutter = powf(powf(flutterDepthK, 3.0f) * 81.0f / 625.0f, 0.5f);
-        const float flutterFreq = 0.1f * powf(1000.0f, flutterRateK);
+        if (!(flutterDepthK == kFlutterDepthK)) {
+            kFlutterDepthK = flutterDepthK;
+            kCurDepthFlutter = powf(powf(flutterDepthK, 3.0f) * 81.0f / 625.0f, 0.5f);
+        }
+        if (!(flutterRateK == kFlutterRateK)) { kFlutterRateK = flutterRateK; kFlutterFreq = 0.1f * powf(1000.0f, flutterRateK); }
+        const float curDepthFlutter = kCurDepthFlutter;
+        const float flutterFreq = kFlutterFreq;
         flutterDepth.setTargetValue(std::max(kDepthSlewMin, curDepthFlutter));
         fDelta1 = kTwoPi * flutterFreq / fs;
         fDelta2 = 2.0f * fDelta1;
@@ -116,6 +122,26 @@ struct WowFlutter {
 
         const bool turnOff = !onNow || (wowDepth.target == kDepthSlewMin && flutterDepth.target == kDepthSlewMin);
         active = bypass.startBlock(!turnOff);
+
+        // OHProcess::prepareBlock: a block of normal noise (chowdsp::Noise, gain 1 / 2.33). Only a block
+        // that runs the stage with Variance above 0 reads it; any other block draws the same random
+        // numbers (so the sequence stays where upstream's is) and leaves out the maths. Zeros in its
+        // place give the same output: with Variance 0, ohAmt is +0, and the next line of process()
+        // settles the sign of a zero ohY the same way either way.
+        if (active && a != 0.0f) {
+            const float gain = 1.0f / 2.33f;
+            for (float& v : ohNoise) {
+                const float radius = std::sqrt(-2.0f * std::log(1.0f - noiseRand.nextFloat()));
+                const float theta = kTwoPi * noiseRand.nextFloat();
+                v = 0.0f + (radius * std::sin(theta) / 1.41421356f) * gain;
+            }
+        } else {
+            for (float& v : ohNoise) {
+                noiseRand.nextInt();
+                noiseRand.nextInt();
+                v = 0.0f;
+            }
+        }
     }
 
     void process(F2* x, int n, int pos)

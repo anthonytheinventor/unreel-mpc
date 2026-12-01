@@ -23,6 +23,7 @@ struct ToneStage {
     F2 z1 = splat(0.0f);
     float fs = 44100.0f;
     float lastFc = -1.0f, lastK = 0.0f;
+    DbMemo lowDb_, highDb_;
     bool smoothing = false;
 
     // chowdsp CoefficientCalculators::calcFirstOrderShelf, then ConformalMaps bilinear
@@ -64,7 +65,7 @@ struct ToneStage {
 
     void startBlock(float lowDb, float highDb, float freq)
     {
-        const float lg = dbToGain(lowDb), hg = dbToGain(highDb);
+        const float lg = lowDb_(lowDb), hg = highDb_(highDb);
         if (lg != lowGain.target) lowGain.setTargetValue(lg);
         if (hg != highGain.target) highGain.setTargetValue(hg);
         if (freq != tFreq.target) tFreq.setTargetValue(freq);

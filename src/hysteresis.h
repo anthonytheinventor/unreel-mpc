@@ -36,7 +36,35 @@ static inline F2 exp2neg(F2 y)
     return bits(ibits(p) + (i << 23));
 }
 
-// The Langevin function L(Q) = coth Q - 1/Q, its first and (if asked) second derivative.
+// The Langevin function L(Q) = coth Q - 1/Q, its first and (if asked) second derivative. Below
+// |Q| = 0.5 a series, above it coth from exp(-2|Q|). Each form is worked out only when a lane needs
+// it (both lanes, the two channels, usually fall on the same side); the lanes take the same values as
+// when both forms are worked out and one is picked.
+template <bool second>
+static inline void langevinLarge(F2 aq, F2& L, F2& Lp, F2& Lpp)
+{
+    constexpr float q0 = 0.5f;
+    const F2 ab = vmax2(aq, splat(q0));
+    const F2 e = exp2neg(ab * -2.8853900818f);            // exp(-2|Q|)
+    const F2 r1e = rcp(1.0f - e);
+    const F2 coth = (1.0f + e) * r1e;
+    const F2 iq = rcp(ab);
+    const F2 csch2 = 4.0f * e * r1e * r1e;                // coth^2 - 1 = 1 / sinh^2, without the cancellation
+    L = coth - iq;
+    Lp = iq * iq - csch2;
+    if (second) Lpp = 2.0f * coth * csch2 - 2.0f * iq * iq * iq;
+}
+
+template <bool second>
+static inline void langevinSmall(F2 aq, F2& L, F2& Lp, F2& Lpp)
+{
+    const F2 x2 = aq * aq;
+    L = aq * (1.0f / 3.0f + x2 * (-1.0f / 45.0f + x2 * (2.0f / 945.0f + x2 * (-1.0f / 4725.0f + x2 * (2.0f / 93555.0f)))));
+    Lp = 1.0f / 3.0f + x2 * (-1.0f / 15.0f + x2 * (2.0f / 189.0f + x2 * (-1.0f / 675.0f + x2 * (2.0f / 10395.0f))));
+    if (second)
+        Lpp = aq * (-2.0f / 15.0f + x2 * (8.0f / 189.0f + x2 * (-6.0f / 675.0f + x2 * (16.0f / 10395.0f + x2 * (-152020.0f / 638512875.0f)))));
+}
+
 template <bool second>
 static inline void langevin(F2 Q, F2& L, F2& Lp, F2& Lpp)
 {
@@ -44,26 +72,23 @@ static inline void langevin(F2 Q, F2& L, F2& Lp, F2& Lpp)
     const F2 aq = vabs(Q);
     const I2 s = signbit(Q);
     const I2 small = aq < q0;
-    // above q0
-    const F2 ab = vmax2(aq, splat(q0));
-    const F2 e = exp2neg(ab * -2.8853900818f);            // exp(-2|Q|)
-    const F2 r1e = rcp(1.0f - e);
-    const F2 coth = (1.0f + e) * r1e;
-    const F2 iq = rcp(ab);
-    const F2 csch2 = 4.0f * e * r1e * r1e;                // coth^2 - 1 = 1 / sinh^2, without the cancellation
-    const F2 Lb = coth - iq;
-    const F2 Lpb = iq * iq - csch2;
-    // below q0: the series (x = |Q| < 0.5)
-    const F2 x2 = aq * aq;
-    const F2 Ls = aq * (1.0f / 3.0f + x2 * (-1.0f / 45.0f + x2 * (2.0f / 945.0f + x2 * (-1.0f / 4725.0f + x2 * (2.0f / 93555.0f)))));
-    const F2 Lps = 1.0f / 3.0f + x2 * (-1.0f / 15.0f + x2 * (2.0f / 189.0f + x2 * (-1.0f / 675.0f + x2 * (2.0f / 10395.0f))));
-    L = withsign(sel(small, Ls, Lb), s);
-    Lp = sel(small, Lps, Lpb);
-    if (second) {
-        const F2 Lppb = 2.0f * coth * csch2 - 2.0f * iq * iq * iq;
-        const F2 Lpps = aq * (-2.0f / 15.0f + x2 * (8.0f / 189.0f + x2 * (-6.0f / 675.0f + x2 * (16.0f / 10395.0f + x2 * (-152020.0f / 638512875.0f)))));
-        Lpp = withsign(sel(small, Lpps, Lppb), s);
+    const int nSmall = -(small[0] + small[1]);   // lanes below q0 (a true lane is -1)
+    F2 Lv, Lpv, Lppv = splat(0.0f);
+    if (nSmall == 2) {
+        langevinSmall<second>(aq, Lv, Lpv, Lppv);
+    } else if (nSmall == 0) {
+        langevinLarge<second>(aq, Lv, Lpv, Lppv);
+    } else {
+        F2 Ls, Lps, Lpps = splat(0.0f), Lb, Lpb, Lppb = splat(0.0f);
+        langevinSmall<second>(aq, Ls, Lps, Lpps);
+        langevinLarge<second>(aq, Lb, Lpb, Lppb);
+        Lv = sel(small, Ls, Lb);
+        Lpv = sel(small, Lps, Lpb);
+        if (second) Lppv = sel(small, Lpps, Lppb);
     }
+    L = withsign(Lv, s);
+    Lp = Lpv;
+    if (second) Lpp = withsign(Lppv, s);
 }
 
 struct HystParams {

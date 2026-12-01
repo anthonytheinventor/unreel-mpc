@@ -50,6 +50,7 @@
 #include <cstdlib>
 #include <condition_variable>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <thread>
 #include <string>
@@ -157,6 +158,7 @@ public:
         seedRandoms(t ^ (int64_t)(intptr_t)this);
         // Tests (bit checks, counts) set COERCIVITY_SEED so every run repeats itself
         if (const char* s = std::getenv("COERCIVITY_SEED")) seedRandoms(std::atoll(s));
+        for (float& v : knobNorm_) v = std::numeric_limits<float>::quiet_NaN();
         startNotifier();
     }
 
@@ -322,7 +324,19 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
 
     static constexpr char kUid[5] = "ASpw";
 
-    bool on(int index) const { return get(index) >= 0.5f; }
+    // The audio thread's parameter reads: a plain value (toPlain, a pow for a skewed knob) is worked
+    // out again only when the parameter's stored value moved
+    float knob(int index)
+    {
+        const float n = getNormalised(index);
+        if (!(n == knobNorm_[index])) {   // the first read too (knobNorm_ starts as NaN)
+            knobNorm_[index] = n;
+            knobPlain_[index] = param(index).toPlain(n);
+        }
+        return knobPlain_[index];
+    }
+    float knobNorm_[kNumParams], knobPlain_[kNumParams];
+    bool on(int index) { return knob(index) >= 0.5f; }
 
     // The stages' latencies as upstream reports them (LossFilter, HysteresisProcessor and
     // CompressionProcessor::getLatencySamples), summed in upstream's order.
@@ -352,22 +366,22 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     // Everything upstream does once per host block happens here, once per 64 frames.
     void startControlBlock()
     {
-        inGain_.setGain(co::dbToGain(get(kInGain)));
-        outGain_.setGain(co::dbToGain(get(kOutGain)));
-        dryWet_ = get(kDryWet);
+        inGain_.setGain(inDb_(knob(kInGain)));
+        outGain_.setGain(outDb_(knob(kOutGain)));
+        dryWet_ = knob(kDryWet);
 
-        inputFilters_.startBlock(on(kIfiltOn), get(kIfiltLow), get(kIfiltHigh));
-        midSide_.startInput(get(kBalance));
-        tone_.startIn(on(kToneOn), get(kBass), get(kTreble), get(kToneFreq));
-        comp_.startBlock(on(kCompOn), get(kCompAmt), get(kCompAttack), get(kCompRelease));
-        tape_.startBlock(on(kHystOn), (int)std::lround(get(kMode)), on(kOsMode), get(kDrive), get(kSat), get(kWidth));
-        tone_.startOut(on(kToneOn), get(kBass), get(kTreble), get(kToneFreq));
-        chew_.startBlock(on(kChewOn), get(kChewDepth), get(kChewFreq), get(kChewVar));
-        degrade_.setKnobs(on(kDegPoint1x), get(kDegDepth), get(kDegAmt), get(kDegVar), get(kDegEnv));
+        inputFilters_.startBlock(on(kIfiltOn), knob(kIfiltLow), knob(kIfiltHigh));
+        midSide_.startInput(knob(kBalance));
+        tone_.startIn(on(kToneOn), knob(kBass), knob(kTreble), knob(kToneFreq));
+        comp_.startBlock(on(kCompOn), knob(kCompAmt), knob(kCompAttack), knob(kCompRelease));
+        tape_.startBlock(on(kHystOn), (int)std::lround(knob(kMode)), on(kOsMode), knob(kDrive), knob(kSat), knob(kWidth));
+        tone_.startOut(on(kToneOn), knob(kBass), knob(kTreble), knob(kToneFreq));
+        chew_.startBlock(on(kChewOn), knob(kChewDepth), knob(kChewFreq), knob(kChewVar));
+        degrade_.setKnobs(on(kDegPoint1x), knob(kDegDepth), knob(kDegAmt), knob(kDegVar), knob(kDegEnv));
         degrade_.startBlock(on(kDegOn));
-        wow_.startBlock(on(kFlutterOn), get(kWowDepth), get(kWowRate), get(kWowVar), get(kWowDrift),
-                        get(kFlutterDepth), get(kFlutterRate));
-        loss_.startBlock(on(kLossOn), get(kSpeed), get(kSpacing), get(kThick), get(kGap), get(kAzimuth));
+        wow_.startBlock(on(kFlutterOn), knob(kWowDepth), knob(kWowRate), knob(kWowVar), knob(kWowDrift),
+                        knob(kFlutterDepth), knob(kFlutterRate));
+        loss_.startBlock(on(kLossOn), knob(kSpeed), knob(kSpacing), knob(kThick), knob(kGap), knob(kAzimuth));
 
         // ChowtapeModelAudioProcessor::latencyCompensation, plus the pad. The tape stage's latency
         // follows the oversampler it runs (it switches only while the stage runs, as upstream's);
@@ -382,7 +396,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         dryRead_ = co::lagrange5Split(dryDelay);
         inputFilters_.startMakeupBlock(on(kIfiltOn), on(kIfiltMakeup), lat + (float)pad_);
 
-        midSide_.startOutput(on(kMidSide), on(kStereoMakeup), get(kBalance));
+        midSide_.startOutput(on(kMidSide), on(kStereoMakeup), knob(kBalance));
         inGain_.blockStart();
         outGain_.blockStart();
         dryWetStart_ = lastDryWet_;
@@ -478,7 +492,10 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         }
         void process(co::F2* x, int n, int pos) const
         {
-            for (int i = 0; i < n; ++i) x[i] = x[i] * (ramp ? start + inc * (float)(pos + i) : cur);
+            if (ramp)
+                for (int i = 0; i < n; ++i) x[i] = x[i] * (start + inc * (float)(pos + i));
+            else
+                for (int i = 0; i < n; ++i) x[i] = x[i] * cur;
         }
     };
 
@@ -487,6 +504,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     double sampleRate_ = 44100.0;
     int ctrlPos_ = 0;
     GainStage inGain_, outGain_;
+    co::DbMemo inDb_, outDb_;
     co::InputFilters inputFilters_;
     co::MidSide midSide_;
     co::ToneControl tone_;

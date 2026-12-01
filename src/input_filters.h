@@ -32,6 +32,7 @@ struct LinkwitzRiley {
     void reset() { for (F2& v : s) v = splat(0.0f); }
     void setCutoff(float fc)
     {
+        if (fc == cutoff) return;   // update() would give the same g and h
         cutoff = fc;
         update();
     }
