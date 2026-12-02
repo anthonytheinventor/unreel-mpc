@@ -13,7 +13,8 @@ Reads   plugin.json                 the version and the manufacturer
         src/programs.inc            each program's settings (its Mode and its stage switches)
         src/oversampler2x_fir.h     the Linear Phase filter's latency
         tools/make_skin.py          pages, blocks, captions and geometry (imported; it draws and
-                                    writes nothing here)
+                                    writes nothing here; outside the SDK's plugins/ folder, put the
+                                    SDK's tools/ folder on PYTHONPATH for its gen_ui import)
         tools/presets/programs.md   the preset pack and the upstream Mode of each program
         tools/fonts/D-DIN*.ttf      the lettering of the skin, used for the headings
         skins/Q-Links.json          which Q-Link each control is on
@@ -182,17 +183,20 @@ def source_facts():
                 die("src/Unreel.cpp: formatValue names %s, which is not in ParamIndex" % lab)
             shown[enum[lab]] = (float(sm.group(1)), int(fm.group(2)), signed)
 
-    # latency at 44.1 kHz: loss + tape (Min Phase or Linear Phase) + compressor, as constantLatency
+    # latency at 44.1 kHz: loss + tape (2x or 4x, Min Phase or Linear Phase) + compressor, as constantLatency
     lat = {}
     try:
         loss = float(int(float(re.search(r"lossLatency\(double sr\)\s*\{\s*return \(float\)\(int\)\(" + NUM, text).group(1))) / 2.0)
-        hm = re.search(r"linear \? \(float\)co::Oversampler2xFIR::kLatency \+ " + NUM + r" : \(float\)" + NUM + r" \+ " + NUM, text)
+        q = re.search(r"if \(quad\) return linear \? " + NUM + r" \+ " + NUM + r" : \(float\)" + NUM + r" \+ " + NUM, text)
+        t = re.search(r"return linear \? \(float\)co::kFirLatency2x \+ " + NUM + r" : \(float\)" + NUM + r" \+ " + NUM, text)
         comp = float(re.search(r"kCompLatency\s*=\s*" + NUM, text).group(1))
-        fir = float(re.search(r"kLatency\s*=\s*(\d+)", read(os.path.join(PROJECT, "src", "oversampler2x_fir.h"))).group(1))
-        lat["min"] = int(round(loss + float(hm.group(2)) + float(hm.group(3)) + comp))
-        lat["linear"] = int(round(loss + fir + float(hm.group(1)) + comp))
+        fir = float(re.search(r"kFirLatency2x\s*=\s*(\d+)", read(os.path.join(PROJECT, "src", "oversampler2x_fir.h"))).group(1))
+        lat["min"] = int(round(loss + float(t.group(2)) + float(t.group(3)) + comp))
+        lat["linear"] = int(round(loss + fir + float(t.group(1)) + comp))
+        lat["min4"] = int(round(loss + float(q.group(3)) + float(q.group(4)) + comp))
+        lat["linear4"] = int(round(loss + float(q.group(1)) + float(q.group(2)) + comp))
     except (AttributeError, OSError, ValueError):
-        die("src/Unreel.cpp: cannot work out the latency (lossLatency, hystLatency, kCompLatency or the FIR's kLatency "
+        die("src/Unreel.cpp: cannot work out the latency (lossLatency, hystLatency, kCompLatency or kFirLatency2x "
             "changed form). Update source_facts() in tools/make_manual.py")
     return ranges, choices, shown, lat
 
@@ -293,6 +297,7 @@ class Data:
 
 
 DECK_LOWER_TITLES = None      # filled from make_skin's source (draw_page's header calls)
+BACK_TITLE = None             # the BACK page's one block: the silkscreened box title
 
 
 def load():
@@ -332,6 +337,11 @@ def load():
     if len(titles) < 3:
         die("tools/make_skin.py: cannot find the DECK page's key-row titles (header(..., \"MODE\") etc.)")
     DECK_LOWER_TITLES = {2: "%s / %s" % (titles[0], titles[1]), 3: titles[2]}
+    global BACK_TITLE
+    m = re.search(r'silk\(dl, [^\n]*?"([A-Z][A-Z ]*)", 15', read(os.path.join(HERE, "make_skin.py")))
+    if not m:
+        die("tools/make_skin.py: cannot find the BACK page's box title (silk(dl, ..., \"OVERSAMPLING\", 15 ...))")
+    BACK_TITLE = m.group(1)
     # A control can appear on two pages (DECK repeats the main knobs and the stage keys of the other
     # pages). Its entry (its "home") is on the page where its stage lives: the last page it is on.
     d.pages, where, appear = [], {}, {}
@@ -342,6 +352,8 @@ def load():
         for g in range(4):
             if page["view"] is None:
                 title = mk.DECK_BLOCKS[g][0] if g < len(mk.DECK_BLOCKS) else DECK_LOWER_TITLES[g]
+            elif page["view"] == "back":
+                title = BACK_TITLE if any(c["group"] == g for c in cells) else ""
             else:
                 title = page["blocks"][g][0]
             ctrls = []
@@ -352,6 +364,8 @@ def load():
                     kind, cap = "selector", "MODE"
                 elif cell["w"] == "key":
                     kind, cap = ("switch" if p["kind"] == "bool" else "key"), cell["cap"]
+                elif cell["w"] == "toggle":
+                    kind, cap = "toggle", cell["cap"]
                 elif cell.get("kind") == "steps":
                     kind, cap = "menu", cell["cap"]
                 else:
@@ -565,6 +579,9 @@ def marker_xy(mk, c):
     if cell["w"] == "mode":
         kx = (cell["keys"][0][0] + cell["keys"][-1][0] + cell["kw"]) / 2.0
         return kx, cell["keys"][0][1] + mk.KEY_H + 13
+    if cell["w"] == "toggle":
+        cx, cy = cell["center"]
+        return cx + 52, cy - 34
     if cell["w"] == "key" and h < mk.SLOT_H:          # DECK's key row
         kx, ky = cell["key"]
         return kx + mk.KEY_W / 2.0, ky + mk.KEY_H + 13
@@ -582,14 +599,19 @@ def markers_svg(d, page):
 
 
 def qrange(ctrls):
-    qs = sorted(c["qlink"] - c["pos"] for c in ctrls if c.get("qlink"))
-    return ("Q-LINK %d-%d" % (qs[0], qs[0] + 3)) if qs else ""
+    """The Q-Links a block's controls are on: from the group's first to its last control (a blank
+    plate at the end of a group has no Q-Link, so it is left out of the span)."""
+    qs = sorted(c["qlink"] for c in ctrls if c.get("qlink"))
+    if not qs:
+        return ""
+    first = min(c["qlink"] - c["pos"] for c in ctrls if c.get("qlink"))
+    return ("Q-LINK %d" % first) if qs[-1] == first else ("Q-LINK %d-%d" % (first, qs[-1]))
 
 
 def qlink_map_html(d, pname):
     mk = d.mk
     page = [p for p in d.pages if p["name"] == pname][0]
-    rects = mk.RECTS_1 if page["view"] is None else mk.RECTS_N
+    rects = mk.RECTS_1 if page["view"] is None else mk.RECT_BACK if page["view"] == "back" else mk.RECTS_N
     svg = []
     for blk, r in zip(page["blocks"], rects):
         x, y, w, h = (float(v) for v in r.split())
@@ -681,7 +703,9 @@ ICONS = {
                 '<rect x="23" y="5" width="9.5" height="20" rx="2"/><rect x="34" y="5" width="9.5" height="20" rx="2"/></g>'
                 '<rect x="25" y="8" width="5.5" height="3" rx="1.2" fill="#f6f0de"/></svg>',
 }
-KIND_WORD = {"knob": "Knob", "menu": "Stepped knob", "switch": "Key, on / off", "key": "Key, two choices", "selector": "Four keys, one lit"}
+ICONS["toggle"] = ('<svg class="ico" viewBox="0 0 44 30"><circle cx="22" cy="19" r="8" fill="#c6c8cb" stroke="#5b5f66" stroke-width="1"/>'
+                   '<line x1="22" y1="19" x2="22" y2="4" stroke="#8e9296" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="4" r="3" fill="#c6c8cb"/></svg>')
+KIND_WORD = {"toggle": "Toggle switch, two positions", "knob": "Knob", "menu": "Stepped knob", "switch": "Key, on / off", "key": "Key, two choices", "selector": "Four keys, one lit"}
 
 
 class Book:
@@ -924,7 +948,8 @@ class Book:
         cells = []
         for blk in page["blocks"]:
             if not blk["controls"]:
-                cells.append('<div class="lg-block empty"></div>')
+                if page["view"] != "back":
+                    cells.append('<div class="lg-block empty"></div>')
                 continue
             inner, col = [], 0
             for c in blk["controls"]:
@@ -1152,7 +1177,7 @@ def signal_html(d, lines):
     svg += arrows
     svg.append("</svg>")
     key = "".join('<span><i style="background:%s"></i>%s</span>' % (PAGE_COLORS[p["name"]], esc(p["name"])) for p in d.pages)
-    key += '<span class="plain"><i class="x2">2X</i>runs at twice the sample rate</span>'
+    key += '<span class="plain"><i class="x2">2X</i>runs at twice the sample rate (the tape: twice or four times)</span>'
     return '<div class="signal">%s</div><div class="sig-key">%s</div>' % ("".join(svg), key)
 
 
@@ -1332,6 +1357,8 @@ def build_html(d, css, toc_pages):
     values = {"version": d.version, "vendor": d.vendor, "controls": str(len(d.settings)), "pages": str(len(d.pages)),
               "programs": str(len(d.programs)), "latency_min": str(d.latency["min"]), "latency_linear": str(d.latency["linear"]),
               "latency_min_ms": "%.2f" % (d.latency["min"] / 44.1), "latency_linear_ms": "%.2f" % (d.latency["linear"] / 44.1),
+              "latency_min4": str(d.latency["min4"]), "latency_linear4": str(d.latency["linear4"]),
+              "latency_min4_ms": "%.2f" % (d.latency["min4"] / 44.1), "latency_linear4_ms": "%.2f" % (d.latency["linear4"] / 44.1),
               "upstream_programs": str(sum(1 for r in d.presets.values() if r.get("pack"))),
               "display_only": ", ".join(p["name"] for p in d.display_only)}
 

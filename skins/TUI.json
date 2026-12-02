@@ -4668,7 +4668,7 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "WhenFocussed",
                                     "boundsType": "Absolute",
-                                    "bounds": "0 0 144 204"
+                                    "bounds": "0 0 160 256"
                                 }
                             },
                             {
@@ -4697,7 +4697,7 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "Always",
                                     "boundsType": "Absolute",
-                                    "bounds": "27 24 90 155"
+                                    "bounds": "10 32 140 224"
                                 }
                             }
                         ]
@@ -8523,7 +8523,7 @@
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "180 374 144 204"
+                                "bounds": "160 336 160 256"
                             }
                         },
                         {
@@ -8552,7 +8552,7 @@
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "376 374 144 204"
+                                "bounds": "380 336 160 256"
                             }
                         }
                     ]
@@ -8560,7 +8560,7 @@
                 "qlinkBoundsData": [
                     "0 0 0 0",
                     "0 0 0 0",
-                    "74 342 552 272",
+                    "74 316 552 296",
                     "0 0 0 0"
                 ]
             }

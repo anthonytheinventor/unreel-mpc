@@ -59,7 +59,7 @@ epigraph: Sound goes onto tape, and comes back changed.
 
 - An insert effect for Akai MPC standalone hardware, stereo in and stereo out.
 - A port of **CHOW Tape Model** by Jatin Chowdhury (Chowdhury DSP), release 2.11.4. UNREEL keeps its processing, its parameters and its presets, and adds a touch screen made for the MPC.
-- At its heart is a physical model of magnetic tape: the hysteresis of the tape's magnetization, worked out sample by sample at twice the sample rate.
+- At its heart is a physical model of magnetic tape: the hysteresis of the tape's magnetization, worked out sample by sample at twice the sample rate, or four times.
 - Around it: input filters, a tone stage, a compressor, playback loss, wow and flutter, chew and degrade, mid/side, and a Dry/Wet blend.
 - {{controls}} controls on {{pages}} pages, and {{programs}} built-in programs: CHOW Tape Model's presets, and Init.
 - This manual describes version {{version}}.
@@ -105,11 +105,11 @@ toc: Pages, the machine, keys and Q-Links
 epigraph: A tape machine seen from the front: the deck on top, the console below.
 :::
 
-## The four pages
+## The five pages
 
 [[pages]]
 
-Every page has the same two parts: a brushed silver **deck plate** on top with the mechanics of the machine, and a graphite **console panel** below with the controls, in four blocks. DECK shows the whole machine and the controls you use most. The other three pages zoom the deck plate onto the part of the machine their controls belong to: MOTION onto the capstan and pinch roller, LOSS onto the heads, CONSOLE onto the meters.
+The first four pages show the front of the machine, in two parts: a brushed silver **deck plate** on top with the mechanics, and a graphite **console panel** below with the controls, in four blocks. DECK shows the whole machine and the controls you use most. MOTION, LOSS and CONSOLE zoom the deck plate onto the part of the machine their controls belong to: the capstan and pinch roller, the heads, the meters. The fifth page, **BACK**, turns the machine around: its rear panel, with the two oversampling switches.
 
 ## The machine moves with the sound
 
@@ -132,6 +132,7 @@ The meters read like VU meters: a sine wave at −12 dBFS sits at 0 VU, and the 
 | A knob with ticks and two end names | A stepped setting: the SYNC knobs | Each tick is one choice. Double-tap for a menu. |
 | A key with a lamp | A stage key, or a switch | The amber lamp lights when it is on. |
 | Four keys under MODE | The tape solver | The lit key is the current Mode. |
+| A toggle switch with a bat handle | A two-way switch: the oversampling switches on BACK | The lever points at the setting printed above or below it. |
 
 **A stage that is off dims its knobs.** Each stage key lights its lamp when the stage runs; when you switch a stage off, its knobs and their read-outs dim. You can still turn them: the stage picks up the new settings when it comes back on.
 
@@ -141,7 +142,7 @@ The DECK page repeats the most played knobs and the stage keys from the other pa
 
 ## The Q-Links
 
-Each block of four places is one Q-Link group. **Touch a control and the Q-Link knobs follow its block**, left to right. A Q-Link on a key switches it; the Q-Link on MODE steps through the four solvers. A blank plate has no Q-Link.
+Each block of four places is one Q-Link group. **Touch a control and the Q-Link knobs follow its block**, left to right. A Q-Link on a key or a toggle switches it; the Q-Link on MODE steps through the four solvers. A blank plate has no Q-Link. On BACK the two switches are the only controls, and they share one group.
 
 [[qlink-map DECK]]
 
@@ -216,6 +217,15 @@ epigraph: The meters, and the studio around the machine.
 
 [[controls CONSOLE]]
 
+::: page BACK
+toc: The oversampling switches on the rear panel
+epigraph: Turn the machine around. Two switches set how finely UNREEL works out the tape.
+:::
+
+The BACK page shows the machine from behind: cooling slots, the rating plate, the line connectors, the power inlet. All of that is picture. The controls are the two toggle switches in the **OVERSAMPLING** box, at the lower left. Both set how the tape stage runs: **FILTER** its filter type, **RATE** how many times the sample rate. The chapter on oversampling explains both, with the latency and the cost of each setting.
+
+[[controls BACK]]
+
 ::: chapter
 id: hysteresis
 title: The tape model
@@ -227,7 +237,7 @@ epigraph: Tape remembers where it has been.
 
 Magnetic tape does not follow the signal one to one. How strongly a patch of tape magnetizes depends on the field the head puts on it and on what the patch held a moment before: the tape remembers. Plotted against the field, the magnetization runs up one curve and down another, a loop. That loop is hysteresis, and it is where the sound of tape saturation comes from: soft compression at high levels, odd harmonics, and a slight smear of the transients.
 
-UNREEL works out this loop with CHOW Tape Model's physical model of magnetization (the Jiles-Atherton model), for both channels, at twice the sample rate. A 35 Hz filter after it keeps the model's slow drift out of the output.
+UNREEL works out this loop with CHOW Tape Model's physical model of magnetization (the Jiles-Atherton model), for both channels, at twice the sample rate (four times with the RATE switch on BACK). A 35 Hz filter after it keeps the model's slow drift out of the output.
 
 ## The four solvers
 
@@ -244,7 +254,7 @@ Each solver also clips its input at a fixed level to keep the model stable: abou
 
 ## What they cost
 
-On an MPC One+, program 1 (NR4) takes about 8 % of the processor, and NR4 with every stage on about 13 %. The tape solver alone measures about 2.9 % in RK2, 6.0 % in RK4 and 7.4 % in NR4. If a project runs short of processing power, RK2 is the cheapest way to keep the tape.
+On an MPC One+ at 2x, program 1 (NR4) takes about 8 % of the processor, and NR4 with every stage on about 13 %. The tape solver alone measures about 2.9 % in RK2, 6.0 % in RK4 and 7.4 % in NR4. If a project runs short of processing power, RK2 is the cheapest way to keep the tape. The chapter on oversampling gives the figures at 4x.
 
 ::: chapter
 id: dsb
@@ -260,28 +270,47 @@ The three knobs on the RECORD block set the shape of the tape's loop:
 - **Saturation** sets how high the curve can go before the tape is full. A higher setting lowers that ceiling, so the tape compresses earlier. UNREEL adds makeup gain as the ceiling comes down, so the level holds.
 - **Bias** sets how much of the tape's response is smooth and how much is loop. At high Bias the tape records almost linearly; low Bias leaves mostly the loop, and quiet sound comes out grainy and broken. Bias also feeds the makeup gain, so the level holds there too.
 
-All three glide to a new value over about 6 ms, so you can play them like any knob. Together with **Input Gain**, they decide how much the tape changes the sound. A good way to learn them: put Saturation and Bias at 5.0, sweep Drive, then hold Drive and sweep Bias.
+All three glide to a new value over about 6 ms (3 ms at 4x), so you can play them like any knob. Together with **Input Gain**, they decide how much the tape changes the sound. A good way to learn them: put Saturation and Bias at 5.0, sweep Drive, then hold Drive and sweep Bias.
 
 ::: chapter
 id: oversampling
 title: Oversampling and latency
-toc: Min Phase, Linear Phase and the latency the MPC sees
-epigraph: The tape runs at twice the speed of the song, and arrives a little late.
+toc: 2x or 4x, Min Phase or Linear Phase, latency and cost
+epigraph: The tape runs faster than the song, and arrives a little late.
 break: no
 :::
 
-The compressor and the tape run at twice the sample rate, so the harmonics they make above half the sample rate do not fold back into the sound. Filters bring the sound up to the higher rate and back down.
+The compressor and the tape make harmonics. A harmonic above half the sample rate has nowhere to go: it folds back into the sound as a tone that does not belong to the music (aliasing). So both stages run at a higher sample rate, with filters that bring the sound up to it and back down. The compressor always runs at twice the sample rate. The tape stage has two switches of its own, in the OVERSAMPLING box on the BACK page.
 
-**Oversampling** on the CONSOLE page (the ^LIN PHASE^ key) picks the tape stage's filters:
+- **RATE** (OS Factor) sets how much higher: **2X** (lever down, the default) or **4X** (lever up). At 4x the tape runs at four times the sample rate, through two 2x stages in a row, as in CHOW Tape Model. The second stage uses gentler half-band filters: 5 and 4 allpass sections up and down with Min Phase, 51 and 35 taps with Linear Phase.
+- **FILTER** (Oversampling) sets the filter type: **MIN PHASE** (lever down, the default) uses minimum-phase filters, which shift the phase of the top octave and add the least delay. **LINEAR PHASE** (lever up) keeps every frequency's timing, at the cost of a longer delay.
 
-- **Min Phase** (the key unlit, the default): minimum-phase filters. They shift the phase of the top octave and add the least delay.
-- **Linear Phase** (the key lit): linear-phase filters. Every frequency keeps its timing, at the cost of a longer delay.
+## 2x or 4x
+
+At 4x the tape's harmonics get twice the room before they fold back, so a hard-driven tape aliases less. You hear the difference most on bright, loud material with Drive high or Bias low, where 2x leaves a faint, inharmonic grit in the top octave. 4x roughly doubles the cost of the tape stage. **2x stays the default**, and it is all most material needs; switch to 4x for a hot tape on bright sound when the MPC has processing power to spare.
+
+Linear Phase keeps the top octave in time with the dry sound, which helps when you blend with Dry/Wet.
 
 ## The latency the MPC sees
 
-UNREEL reports one latency and keeps it, whatever stages run: **{{latency_min}} samples ({{latency_min_ms}} ms at 44.1 kHz) with Min Phase**, and **{{latency_linear}} samples ({{latency_linear_ms}} ms) with Linear Phase**. When a stage is off, UNREEL pads the sound so the total stays the same; switching a stage never moves the sound in time. The MPC uses the figure to keep the track in time with the others.
+UNREEL reports one latency and keeps it, whatever stages run. Only the two switches change it. At 44.1 kHz:
 
-Switching Oversampling changes the figure. UNREEL tells the MPC about half a second after the switch settles, once no knob is being turned. Programs leave Oversampling as it is.
+| RATE | FILTER: MIN PHASE | FILTER: LINEAR PHASE |
+|---|---|---|
+| **2X** | {{latency_min}} samples ({{latency_min_ms}} ms) | {{latency_linear}} samples ({{latency_linear_ms}} ms) |
+| **4X** | {{latency_min4}} samples ({{latency_min4_ms}} ms) | {{latency_linear4}} samples ({{latency_linear4_ms}} ms) |
+
+When a stage is off, UNREEL pads the sound so the total stays the same; switching a stage never moves the sound in time. The MPC uses the figure to keep the track in time with the others. After you flip either switch, UNREEL tells the MPC the new figure about half a second after the switch settles, once no knob is being turned. Programs leave both switches as they are.
+
+## What it costs
+
+On an MPC One+, measured at 2x; the 4x figures are estimates from the same timings:
+
+| On an MPC One+ | 2X | 4X |
+|---|---|---|
+| Program 1, Default (NR4) | 8 % | about 13 % |
+| NR4 with every stage on | 12.7 % | about 18 % (about 20 % with Linear Phase) |
+| The Default program in RK2 | 4.2 % | about 6 % |
 
 ::: chapter
 id: loss
@@ -391,7 +420,7 @@ epigraph: Two copies of a song, a few milliseconds apart.
 break: no
 :::
 
-**Dry/Wet** blends the processed sound with the untouched input. UNREEL delays the input by its latency, {{latency_min}} samples with Min Phase, so the two line up while the wow and flutter stage rests.
+**Dry/Wet** blends the processed sound with the untouched input. UNREEL delays the input by its latency, so the two line up while the wow and flutter stage rests.
 
 The wow and flutter stage delays the processed sound by at least 350 samples (about 8 ms) as soon as either depth is above 0, plus the swing of the wow, and the dry sound has no such delay. **With wow or flutter on, Dry/Wet below 100 % combs**: the two copies cancel at regular frequencies, and the notches sweep as the delay moves. It sounds like a flanger or a chorus. CHOW Tape Model behaves the same way.
 
@@ -411,7 +440,7 @@ The programs are CHOW Tape Model's presets, in its order: its six factory preset
 - UNREEL leaves out the two presets in CHOW Tape Model's V1 mode.
 - Some presets store a Dry/Wet below 100 %. CHOW Tape Model plays them fully wet, and so does UNREEL.
 - A setting a preset does not name takes its starting value, so a program sounds the same whichever program came before.
-- Choosing a program sets both SYNC knobs to Free and leaves Oversampling alone.
+- Choosing a program sets both SYNC knobs to Free and leaves both oversampling switches alone.
 - **Init** sets every parameter to its starting value: the tape in RK2 at 30 ips, Tape, Loss, Wow/Flutter and Tone on with every depth at 0.
 
 The Mode column shows the solver; a struck-through Mode means the program has the Tape stage off. The stage keys column shows which keys the program lights.
@@ -425,7 +454,7 @@ toc: What UNREEL changes, and why
 epigraph: Same tape, different transport.
 :::
 
-UNREEL keeps CHOW Tape Model's processing. With the same settings, the same input and the same random seeds, the stages outside the tape model give the same output to within rounding, and the tape stage and the programs in RK2, RK4 and NR4 come as close to CHOW Tape Model as CHOW Tape Model comes to itself when its input moves by one part in eight million. These are the changes:
+UNREEL keeps CHOW Tape Model's processing. With the same settings, the same input and the same random seeds, the stages outside the tape model give the same output to within rounding, and the tape stage and the programs in RK2, RK4 and NR4, and the tape stage at 4x in all four modes, come as close to CHOW Tape Model as CHOW Tape Model comes to itself when its input moves by one part in eight million. These are the changes:
 
 ## In the sound
 
@@ -435,9 +464,9 @@ UNREEL keeps CHOW Tape Model's processing. With the same settings, the same inpu
 
 ## In time
 
-- **Constant latency.** CHOW Tape Model reports a latency that changes as stages switch on and off. UNREEL reports one figure and pads the sound to keep it; only Oversampling changes it.
+- **Constant latency.** CHOW Tape Model reports a latency that changes as stages switch on and off. UNREEL reports one figure and pads the sound to keep it; only the two oversampling switches change it.
 - **The same sound at any buffer size.** The MPC calls a plugin with anywhere from 32 to 512 samples at a time. CHOW Tape Model does several things once per call: start a fade, pick a new wow drift, refresh the degrade stage. UNREEL does them every 64 samples, whatever the MPC's setting, so its output does not change with the buffer size.
-- **Oversampling switches cleanly.** Switching between Min Phase and Linear Phase starts the new filters from silence.
+- **Oversampling switches cleanly.** Flipping FILTER or RATE starts the new filters from silence.
 
 ## In the controls
 
@@ -452,7 +481,7 @@ UNREEL keeps CHOW Tape Model's processing. With the same settings, the same inpu
 
 ## Left out
 
-The NR8 and V1 solvers, the choice of 4x and higher oversampling (UNREEL always runs at 2x), the Mix Groups that link instances, and the oscilloscope.
+The NR8 and V1 solvers; CHOW Tape Model's 1x, 8x and 16x oversampling (UNREEL offers 2x and 4x) and its separate oversampling settings for offline rendering; the Mix Groups that link instances; and the oscilloscope.
 
 ::: chapter
 id: credits

@@ -31,7 +31,7 @@ note: The dry signal that Dry/Wet blends back in leaves before this gain, so Inp
 what: How hard the signal magnetizes the tape. The tape stage scales its input by Drive before the hysteresis model, so a higher Drive pushes further into the tape's curve: more saturation, more harmonics, and more level.
 listen: Low settings sound thin and quiet; the middle is warm; the top end of the knob compresses and thickens the sound.
 try: 5.0 is program 1, Default. Gritty and Gritty II use 10.0.
-note: Drive, Saturation and Bias glide to a new value over 500 oversampled samples (about 6 ms), so you can turn them while the sound plays.
+note: Drive, Saturation and Bias glide to a new value over 500 oversampled samples (about 6 ms at 2x, 3 ms at 4x), so you can turn them while the sound plays.
 
 ## Saturation
 what: How low the tape's ceiling sits. Saturation sets the level at which the tape magnetization runs out, so a higher setting makes the tape compress and round off at a lower level. UNREEL raises its makeup gain as the ceiling comes down, so the level stays about the same.
@@ -45,7 +45,7 @@ try: Underbiased sits at 0.5, Almost Bitcrushed at 0.0, Clean Fat at 7.5.
 note: With Bias at 10 and very hot input, the solver can run away. UNREEL resets it when it does; the chapter on the differences from CHOW Tape Model has the figures.
 
 ## Mode
-what: The solver that works out the tape model, one sample at a time at twice the sample rate. Press one of the four keys: **RK2**, **RK4**, **NR4** or **STN**. On the Q-Link, the knob steps through them.
+what: The solver that works out the tape model, one sample at a time at twice the sample rate (or four times, with RATE on BACK). Press one of the four keys: **RK2**, **RK4**, **NR4** or **STN**. On the Q-Link, the knob steps through them.
 - **RK2**: the lightest. Most of the preset pack authors used it.
 - **RK4**: four steps per sample where RK2 takes two.
 - **NR4**: a Newton-Raphson solver with four iterations. CHOW Tape Model's default, and program 1's.
@@ -242,6 +242,14 @@ note: With Stereo Makeup on, UNREEL undoes the tilt after the tape, so the two c
 ## Stereo Makeup
 what: Undoes Balance at the output, so Balance changes the saturation of each channel without moving the stereo image.
 
+<!-- ======================================================================== BACK -->
+
 ## Oversampling
-what: The filters of the tape stage's twice-the-sample-rate processing. **Min Phase** (the key unlit) uses minimum-phase filters and the shorter latency; **Linear Phase** (the key lit, ^LIN PHASE^) keeps the phase of the top octave straight and adds latency.
-note: Programs leave this setting alone. The MPC learns the new latency about half a second after the switch settles; the chapter on oversampling has the figures.
+what: The filter type of the tape stage's oversampling, on the FILTER switch. **Min Phase** (lever down) uses minimum-phase filters: the top octave shifts in phase, and the latency stays short. **Linear Phase** (lever up) keeps every frequency's timing and adds latency.
+note: Programs leave this switch alone. The MPC learns the new latency about half a second after the switch settles; the chapter on oversampling has the figures.
+try: Linear Phase when you blend the tape with Dry/Wet, so the top octave stays in time with the dry sound.
+
+## OS Factor
+what: How many times the sample rate the tape stage runs at, on the RATE switch: **2x** (lever down) or **4x** (lever up). At 4x the tape's harmonics get twice the room before they fold back as aliasing, so a hard-driven tape sounds cleaner in the top octave.
+listen: Bright, loud sound with Drive high or Bias low: at 4x the faint, inharmonic grit above the music thins out.
+note: 4x roughly doubles the tape stage's cost, and adds latency: one sample with Min Phase, 11 with Linear Phase. Programs leave this switch alone.

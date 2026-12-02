@@ -104,16 +104,20 @@ MODE_KEY_IMG = (MODE_KEY_W + 2 * KEY_PAD[0], KEY_IMG[1])          # 68 x 78
 RECTS_1 = ["70 279 564 180", "646 279 564 180", "70 466 564 112", "646 466 564 112"]
 RECTS_N = ["70 228 564 178", "646 228 564 178", "70 416 564 178", "646 416 564 178"]
 
-# The BACK page: the machine's rear panel, seen from behind. One cast panel; cooling slots along the
-# top, the rating plate, the line connectors and the remote socket, the mains inlet and fuse; the
-# OVERSAMPLING switches in a silkscreened box at the lower left (one Q-Link group: Q-Links 5 and 6).
+# The BACK page: the machine's rear panel, seen from behind. One painted steel panel set back into
+# the cabinet; cooling slots along the top, the credits plate, the line connectors and the remote
+# socket, the mains inlet and fuse; the OVERSAMPLING switches in a silkscreened box at the lower
+# left (one Q-Link group: Q-Links 5 and 6).
 BACK_PANEL = (40, 8, 1240, 620)
-BACK_RATING = (84, 140, 480, 318)
-BACK_OS_BOX = (84, 352, 616, 604)          # the silkscreened OVERSAMPLING box
-BACK_SWITCHES = [(49, 252, 476, "FILTER", "LINEAR PHASE", "MIN PHASE"),
-                 (52, 448, 476, "RATE", "4X", "2X")]   # pid, center x, y, caption, up, down
-TOG_IMG = (90, 155)                        # a toggle's picture; the nut's center in its middle
-TOG_SCALE = 1.25                           # drawn on a 72 x 124 grid, scaled up
+BACK_RATING = (84, 118, 616, 294)          # the credits plate
+BACK_OS_BOX = (84, 326, 616, 602)          # the silkscreened OVERSAMPLING box
+BACK_SWITCHES = [(49, 240, 480, "FILTER", "LINEAR PHASE", "MIN PHASE"),
+                 (52, 460, 480, "RATE", "4X", "2X")]   # pid, center x, y, caption, up, down
+TOG_IMG = (140, 224)                       # a toggle's picture, as the MPC draws it; the nut's center in its middle
+TOG_SCALE = 1.22                           # modeled on a smaller grid, drawn this much larger
+BACK_CAPTION_UP = 132                      # a switch's caption this far above its center
+BACK_LABEL_OFF = 100                       # its two position labels this far above and below
+BACK_TOUCH = (160, 256, 144)               # a switch's touch box: w, h, and the switch's center from its top
 RECT_BACK = ["0 0 0 0", "0 0 0 0", "%d %d %d %d" % (BACK_OS_BOX[0] - 10, BACK_OS_BOX[1] - 10,
                                                      BACK_OS_BOX[2] - BACK_OS_BOX[0] + 20, BACK_OS_BOX[3] - BACK_OS_BOX[1] + 20), "0 0 0 0"]
 
@@ -1457,7 +1461,7 @@ def layout(page):
     out = []
     if page["view"] == "back":
         for i, (pid, cx, cy, cap, up, down_) in enumerate(BACK_SWITCHES):
-            out.append({"w": "toggle", "pid": pid, "cap": cap, "box": (cx - 72, cy - 102, 144, 204),
+            out.append({"w": "toggle", "pid": pid, "cap": cap, "box": (cx - BACK_TOUCH[0] // 2, cy - BACK_TOUCH[2]) + BACK_TOUCH[:2],
                         "group": 2, "pos": i, "center": (cx, cy)})
         return out
     if page["view"] is None:
@@ -1602,251 +1606,753 @@ def draw_page(page, with_deco=True):
 # --------------------------------------------------------------------------------------------
 # The BACK page
 # --------------------------------------------------------------------------------------------
+# The rear of the machine as a photograph would show it: a painted steel panel set back into the
+# vinyl-covered cabinet (the cabinet's edge shades its top and left), cooling slots with the
+# chassis dimly visible behind them, die-cast and molded connectors, the credits plate riveted on,
+# and screen-printed legends. The parts are modeled at BQ times the final size as height maps in
+# final pixels, lit by the same key light as the front pages, and laid onto the page.
 CHROME = (198, 200, 203)
+NICKEL = (184, 184, 180)
+ZINC = (152, 154, 153)                 # die-cast flanges, plated screws
+BRASS = (196, 168, 100)
+MOLDED = (25, 25, 27)                  # black molded parts
+REAR_PAINT = (45, 47, 49)              # the rear panel's satin enamel
+VINYL = (19, 19, 20)                   # the cabinet's covering
+INK = (232, 228, 214)                  # screen-printing ink, a little yellowed
+INK_DIM = blend_col(REAR_PAINT, INK, 0.74)
+PLATE_INK = (24, 25, 27)               # the credits plate's paint-filled engraving
+BQ = 4
+_bfonts = {}
 
 
-def toggle_image(up, q=4):
-    """A bat-handle toggle switch seen from behind the machine: a chrome hex nut on its washer, the
-    threaded bushing, and the lever thrown up (on) or down (off), coming out toward the viewer and
-    throwing its shadow down and to the right."""
-    q = q * TOG_SCALE
-    n = (int(round(TOG_IMG[0] * 4)), int(round(TOG_IMG[1] * 4)))
-    cx, cy = n[0] / 2, n[1] / 2
-    yy, xx = np.mgrid[0:n[1], 0:n[0]]
-    dx, dy = xx - cx + 0.5, yy - cy + 0.5
-    r, th = np.hypot(dx, dy), np.arctan2(dy, dx)
-    img = Image.new("RGBA", n, (0, 0, 0, 0))
-    # washer and nut
-    washer = np.clip(25.0 * q - r + 0.5, 0, 1)
-    hexr = 20.0 * q * math.cos(math.pi / 6) / np.maximum(np.cos(((th + math.pi / 6) % (math.pi / 3)) - math.pi / 6), 1e-6)
-    nut = np.clip(hexr - r + 0.5 * q, 0, 1)
-    foot = Image.fromarray((washer * 255).astype(np.uint8), "L")
-    cast(img, foot, 1.2 * q, 2.4 * q, 2.4 * q, 0.75)
-    z = relief(washer, 1.4 * q, depth=1.2 * q) + relief(nut, 2.4 * q, depth=3.4 * q)
-    bush = np.clip(11.0 * q - r + 0.5, 0, 1)
-    z = z + relief(bush, 2.0 * q, depth=3.0 * q, convex=True) + bush * 0.35 * q * np.sin(r / (1.1 * q) * 2 * math.pi)
-    dif, spec = shade(z, amb=0.30, gloss=0.95, shin=14.0, fill=0.5)
-    base = np.array(CHROME, float)[None, None, :] * (0.72 + 0.28 * np.clip(-dy / (25.0 * q), -1, 1) * 0.5)[:, :, None]
-    rgb = base * dif[:, :, None] + (255.0 * spec)[:, :, None]
-    rgb = rgb * (1.0 - 0.45 * (washer - nut).clip(0, 1))[:, :, None]          # the washer is duller steel
-    img.alpha_composite(rgba(rgb, washer))
-    # the bushing's dark hole the lever comes out of
-    hole = Image.new("L", n, 0)
-    ImageDraw.Draw(hole).ellipse((cx - 5.2 * q, cy - 5.2 * q, cx + 5.2 * q, cy + 5.2 * q), fill=255)
-    img.paste((12, 12, 13, 255), (0, 0), hole.filter(ImageFilter.GaussianBlur(0.8 * q)))
-    # the lever: a tapered chrome rod to a ball, its height rising toward the viewer
-    sgn = -1.0 if up else 1.0
-    L = 46.0 * q
-    t = np.clip((dy * sgn) / L, 0, 1)
-    rad = (4.6 - 1.4 * t) * q
-    d = np.hypot(dx, dy - sgn * t * L)
-    rod = np.clip(rad - d + 0.5, 0, 1) * ((dy * sgn) > -2.0 * q)
-    zrod = 10.0 * q + 34.0 * q * t + np.sqrt(np.clip(rad * rad - d * d, 0, None))
-    bd = np.hypot(dx, dy - sgn * L)
-    br = 6.6 * q
-    ball = np.clip(br - bd + 0.5, 0, 1)
-    zball = 44.0 * q + np.sqrt(np.clip(br * br - bd * bd, 0, None))
-    lev = np.maximum(rod, ball)
-    zl = np.where(ball > 0, np.maximum(zball, zrod * (rod > 0)), zrod)
-    sh = Image.fromarray((lev * 255).astype(np.uint8), "L")
-    cast(img, sh, 7.0 * q, 11.0 * q, 3.0 * q, 0.55)                            # its shadow on the nut and panel
-    gy, gx = np.gradient(zl)
+def bfont(px, bold=True):
+    """D-DIN for lettering molded or stamped into a part (a part's own scale)."""
+    key = (bold, px)
+    if key not in _bfonts:
+        _bfonts[key] = ImageFont.truetype(os.path.join(FONT_DIR, "D-DIN-Bold.ttf" if bold else "D-DIN.ttf"), int(round(px * BQ)))
+    return _bfonts[key]
+
+
+def plugin_version():
+    """The version on the credits plate: plugin.json's, read at build time."""
+    with open(os.path.join(PROJECT, "plugin.json"), "r", encoding="utf-8") as fh:
+        return str(json.load(fh)["version"])
+
+
+def smooth(v, a, b):
+    t = np.clip((v - a) / (b - a), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def grid(w, h):
+    """A w x h part's pixel centers in final px, the origin in its middle."""
+    yy, xx = np.mgrid[0:int(round(h * BQ)), 0:int(round(w * BQ))]
+    return (xx + 0.5) / BQ - w / 2.0, (yy + 0.5) / BQ - h / 2.0
+
+
+def aa(d):
+    """Coverage from a signed distance in final px (positive inside)."""
+    return np.clip(d * BQ + 0.5, 0.0, 1.0)
+
+
+def rbox(x, y, hw, hh, r):
+    """The signed distance (positive inside) to a rounded box."""
+    qx, qy = np.abs(x) - (hw - r), np.abs(y) - (hh - r)
+    return r - (np.hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0))
+
+
+def rounded(d, width, height):
+    """A raised part's height from its signed distance: level inside, its edge rounded over."""
+    return height * (1.0 - (1.0 - np.clip(d / width, 0.0, 1.0)) ** 2)
+
+
+def mirror(z):
+    """What a polished part (height map in final px) mirrors of the room: the key light as a soft
+    box up and to the left, a pale wall above, a dark floor below, the room behind the camera, and
+    the dark panel where its surface turns away."""
+    gy, gx = np.gradient(z * BQ)
     nz = 1.0 / np.sqrt(1.0 + gx * gx + gy * gy)
     nx, ny = -gx * nz, -gy * nz
-    lam = np.clip(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], 0, None)
-    spec2 = np.clip(nx * HALF[0] + ny * HALF[1] + nz * HALF[2], 0, 1) ** 28
-    env = 0.5 + 0.5 * np.clip(-ny * sgn * -1.0 + -nx * 0.3, -1, 1)               # a chrome rod mirrors the room: a bright and a dark band
-    lum = 40.0 + 150.0 * lam + 70.0 * env + 255.0 * spec2
-    rgbl = np.array(CHROME, float)[None, None, :] / 200.0 * lum[:, :, None]
+    rx, ry, rz = 2.0 * nz * nx, 2.0 * nz * ny, 2.0 * nz * nz - 1.0
+    up = -ry
+    sky = smooth(up, -0.10, 0.22)
+    lum = 0.10 + 0.50 * sky * (0.6 + 0.4 * np.clip(up, 0, 1)) + 0.30 * (1.0 - sky) * np.clip(-up, 0, 1) ** 0.5
+    lum = lum + 0.22 * np.clip(rz, 0, 1) ** 3
+    side = 0.70 * smooth(-rx, 0.25, 0.55) * (1.0 - smooth(-rx, 0.80, 0.97)) + 0.28 * smooth(rx, 0.80, 0.93) * (1.0 - smooth(rx, 0.95, 1.0))
+    lum = lum + side * (0.45 + 0.55 * smooth(up, -0.6, 0.1))               # a window to the left, a rim of light on the right
+    lum = lum * (1.0 - 0.42 * smooth(rx, 0.12, 0.40) * (1.0 - smooth(rx, 0.62, 0.80)))   # and the dark of the room between them
+    lum = lum + 1.25 * np.exp((rx * LIGHT[0] + ry * LIGHT[1] + rz * LIGHT[2] - 1.0) / 0.035)
+    return 0.07 + (lum - 0.07) * smooth(rz, -0.98, -0.40)
+
+
+def metal(z, tint, polish=0.5, gloss=0.6, shin=18.0, amb=0.34):
+    """A metal part's color from its height map (final px): polish 0 is matte, 1 a mirror."""
+    dif, spec = shade(z * BQ, amb=amb, gloss=gloss, shin=shin, fill=0.35)
+    lum = (1.0 - polish) * dif + polish * 2.0 * mirror(z)
+    return np.array(tint, float)[None, None, :] * lum[:, :, None] + (255.0 * spec)[:, :, None]
+
+
+def molded(z, tint=MOLDED, gloss=0.35, shin=14.0):
+    """Black molded plastic: mostly its own dark color, a soft highlight toward the light."""
+    dif, spec = shade(z * BQ, amb=0.45, gloss=gloss, shin=shin, fill=0.5)
+    return np.array(tint, float)[None, None, :] * dif[:, :, None] + (255.0 * spec)[:, :, None]
+
+
+def lay(img, part, cx, cy):
+    """Lays a part modeled at BQ onto the page, its middle at cx, cy (final px)."""
+    p = part.resize((part.width * S // BQ, part.height * S // BQ), Image.LANCZOS)
+    img.alpha_composite(p, (int(round(sc(cx) - p.width / 2)), int(round(sc(cy) - p.height / 2))))
+
+
+def drop(img, cover, cx, cy, dx=1.5, dy=2.5, blur=2.5, opacity=0.6):
+    """The shadow a part (its coverage at BQ, its middle at cx, cy) throws dx, dy (final px)."""
+    m = Image.fromarray((np.clip(cover, 0, 1) * 255).astype(np.uint8), "L")
+    m = m.resize((m.width * S // BQ, m.height * S // BQ), Image.LANCZOS)
+    pad = sc(blur * 3 + max(abs(dx), abs(dy)) + 2)
+    big = Image.new("L", (m.width + 2 * pad, m.height + 2 * pad), 0)
+    big.paste(m, (pad + sc(dx), pad + sc(dy)))
+    big = big.filter(ImageFilter.GaussianBlur(sc(blur))).point(lambda v: int(v * opacity))
+    black = Image.new("RGBA", big.size, (0, 0, 0, 255))
+    black.putalpha(big)
+    img.alpha_composite(black, (int(round(sc(cx) - big.width / 2)), int(round(sc(cy) - big.height / 2))))
+
+
+def over(base, rgb, cover):
+    """Lays rgb over base (float arrays) where cover says."""
+    return base * (1.0 - cover[:, :, None]) + rgb * cover[:, :, None]
+
+
+_heads = {}
+
+
+def head_img(r, a, tint, cross=True):
+    """A pan-head Phillips screw of radius r (final px), its cross turned to a; without the cross,
+    a dome-head rivet. Returns the picture and its coverage, at BQ."""
+    key = (round(r, 2), round(a, 3), tint, cross)
+    if key not in _heads:
+        n = 2 * int(math.ceil(r)) + 4
+        x, y = grid(n, n)
+        rr = np.hypot(x, y)
+        rs = 1.5 * r
+        z = np.sqrt(np.clip(rs * rs - rr * rr, 0, None)) - math.sqrt(rs * rs - r * r)
+        rec = np.zeros_like(z)
+        if cross:
+            u, v = x * math.cos(a) + y * math.sin(a), -x * math.sin(a) + y * math.cos(a)
+            hw, ln = 0.16 * r, 0.68 * r
+            d = np.maximum(np.minimum(hw - np.abs(v), ln - np.abs(u)), np.minimum(hw - np.abs(u), ln - np.abs(v)))
+            rec = np.clip(d / (0.14 * r) + 0.5, 0, 1)
+            z = z - rec * 0.55 * r * (1.0 - 0.5 * np.clip(rr / ln, 0, 1))
+        rgb = metal(z, tint, polish=0.30, gloss=0.8, shin=16.0) * (1.0 - 0.62 * rec)[:, :, None]
+        cover = aa(r - rr)
+        _heads[key] = (rgba(rgb, cover), cover)
+    return _heads[key]
+
+
+def bolt(img, x, y, r=5.0, tint=ZINC, cross=True):
+    """A screw (or rivet) on the page at x, y (final px), each turned differently."""
+    a = (x * 0.0131 + y * 0.0077) % (math.pi / 2)
+    part, cover = head_img(r, a, tint, cross)
+    drop(img, cover, x, y, 0.9, 1.5, 1.2, 0.7)
+    lay(img, part, x, y)
+
+
+def chassis_inside(ws, hs):
+    """What shows through the cooling slots, out of focus and in the dark: the mains transformer,
+    the filter capacitors, a circuit board, the wiring loom and the capstan motor."""
+    rng = np.random.default_rng(431)
+    im = Image.new("RGB", (ws, hs), (7, 7, 8))
+    d = ImageDraw.Draw(im)
+    u = hs / 100.0
+    d.rectangle((0.09 * ws, 8 * u, 0.235 * ws, hs), fill=(58, 52, 47))                      # laminated core
+    for k in range(int(0.09 * ws), int(0.235 * ws), 5):
+        d.line((k, 8 * u, k, hs), fill=(40, 36, 33), width=1)
+    d.rounded_rectangle((0.115 * ws, 34 * u, 0.21 * ws, hs + 20), 14 * u, fill=(120, 70, 34))   # its winding
+    for cxn in (0.30, 0.34, 0.38):                                                           # capacitor cans
+        d.rounded_rectangle((cxn * ws - 26 * u, 26 * u, cxn * ws + 26 * u, hs + 20), 8 * u, fill=(34, 52, 92))
+        d.rectangle((cxn * ws - 14 * u, 30 * u, cxn * ws - 6 * u, hs), fill=(86, 110, 160))
+    d.rectangle((0.44 * ws, 62 * u, 0.80 * ws, hs), fill=(24, 58, 40))                       # circuit board
+    for _ in range(46):
+        px = rng.uniform(0.45, 0.79) * ws
+        wd, ht = rng.uniform(8, 26) * u, rng.uniform(10, 40) * u
+        col = [(134, 104, 62), (158, 72, 24), (14, 14, 15), (150, 150, 146), (120, 30, 24)][int(rng.integers(0, 5))]
+        d.rectangle((px, 62 * u - ht, px + wd, 64 * u), fill=col)
+    for col, y0 in (((132, 26, 22), 30), ((150, 126, 36), 44), ((170, 170, 160), 22), ((30, 62, 128), 52)):   # the loom
+        pts = [(ws * (0.20 + 0.72 * k / 60.0), u * (y0 + 9.0 * math.sin(k * 0.55 + y0) + 4.0 * math.sin(k * 0.21))) for k in range(61)]
+        d.line(pts, fill=col, width=max(2, int(4 * u)))
+    mx = 0.885 * ws                                                                          # the motor
+    d.ellipse((mx - 76 * u, 12 * u, mx + 76 * u, 164 * u), fill=(104, 106, 108))
+    d.ellipse((mx - 52 * u, 36 * u, mx + 52 * u, 140 * u), fill=(54, 55, 57))
+    d.ellipse((mx - 20 * u, 68 * u, mx + 20 * u, 108 * u), fill=(140, 142, 144))
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(sc(2.2))), dtype=np.float64)
+    return (0.5 * a + 0.5 * a.mean(axis=2, keepdims=True)) * 0.52
+
+
+def vent_slots(img, x0, x1, y0, y1, pitch=17, w=7):
+    """Cooling slots punched through the panel. Each shows the steel's thickness as a lit wall on
+    its lower right, a pressed edge, dust on its bottom ledge and the dark chassis behind."""
+    pad = 12
+    box = (sc(x0 - pad), sc(y0 - pad), sc(x1 + pad), sc(y1 + pad))
+    reg = np.asarray(img.crop(box).convert("RGB"), dtype=np.float64)
+    hs, ws = reg.shape[:2]
+    rng = np.random.default_rng(433)
+    yy, xx = np.mgrid[0:hs, 0:ws]
+    x, y = (xx + 0.5) / S + x0 - pad, (yy + 0.5) / S + y0 - pad
+    n = int((x1 - x0 - w) // pitch) + 1
+    xs = x0 + (x1 - x0 - ((n - 1) * pitch + w)) / 2.0 + w / 2.0          # the row is centered
+
+    def hole(x, y):
+        dx = x - (xs + np.clip(np.round((x - xs) / pitch), 0, n - 1) * pitch)
+        dy = np.maximum(np.abs(y - (y0 + y1) / 2.0) - ((y1 - y0) / 2.0 - w / 2.0), 0.0)
+        return w / 2.0 - np.hypot(dx, dy)
+
+    d = hole(x, y)
+    m = np.clip(d * S + 0.5, 0, 1)
+    # dust the air has left around the slots, and the pressed edge
+    halo = np.clip(1.0 - np.abs(np.clip(-d, 0, None) - 1.5) / 5.0, 0, 1) * (0.5 + 0.5 * np.clip(mottle(rng, hs, ws, 9) * 0.8 + 0.5, 0, 1))
+    reg = reg + (np.array((122, 116, 106), float)[None, None, :] - reg) * (0.10 * halo * smooth(y, y0 - 4, y1 + 6))[:, :, None]
+    dif, spec = shade(relief(1.0 - m, sc(1.3), depth=sc(1.0), convex=True), amb=0.42, gloss=0.30, shin=10.0)
+    reg = reg * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    # the steel's thickness: the hole's far side sits up and to the left of its near side
+    t = 1.8
+    floor = np.clip(hole(x + t, y + t) * S + 0.5, 0, 1) * m
+    lit = gblur(np.clip(hole(x - 2.5, y - 4.0) * S + 0.5, 0, 1), sc(1.3))    # where the light gets in
+    inside = chassis_inside(ws, hs) * (0.22 + 0.78 * lit)[:, :, None]
+    ledge = smooth(y, y1 - w * 0.75, y1 - 0.5)                                # the bottom of the slot faces up
+    grain = gblur(rng.normal(0, 1, (hs, ws)), 0.8) * 3.0
+    wall = np.array(REAR_PAINT, float)[None, None, :] * (1.65 + 0.20 * grain + 0.45 * ledge)[:, :, None]
+    wall = wall + (np.array((150, 144, 132), float)[None, None, :] - wall) * (0.30 * ledge * np.clip(0.6 + grain, 0, 1))[:, :, None]
+    cavity = over(wall, inside, floor / np.maximum(m, 1e-6))
+    out = over(reg, cavity, m)
+    img.paste(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB"), box[:2])
+
+
+def rear_paint(w, h):
+    """The rear panel's enamel, w x h final px, as a float array: fine orange peel, slow unevenness
+    of the coat, the soft sheen of the room on it, fine scratches and scuffs, and dust that has
+    settled along the bottom of the recess and in its corners."""
+    rng = np.random.default_rng(402)
+    ws, hs = sc(w), sc(h)
+    tex = np.asarray(painted(w, h, REAR_PAINT, seed=401, grain=0.7, falloff=0.17), dtype=np.float64)
+    x = np.linspace(0, 1, ws)[None, :]
+    y = np.linspace(0, 1, hs)[:, None]
+    tex = tex + (mottle(rng, hs, ws, 300) * 2.4 + mottle(rng, hs, ws, 50) * 1.0)[:, :, None]
+    sheen = np.exp(-(((x - 0.36) / 0.30) ** 2 + ((y - 0.30) / 0.55) ** 2))
+    tex = tex + sheen[:, :, None] * np.array((7.0, 7.5, 8.5))[None, None, :]
+    # scratches: a hard thing dragged across the paint leaves a pale hairline; rubber leaves a dark smear
+    marks = Image.new("L", (ws, hs), 0)
+    dm = ImageDraw.Draw(marks)
+    for _ in range(22):
+        px, py = rng.uniform(0.03, 0.97) * ws, rng.uniform(0.16, 0.97) * hs
+        a, ln, bend = rng.uniform(0, math.pi), rng.uniform(16, 150), rng.uniform(-0.5, 0.5)
+        pts = [(px + ln * k / 12.0 * math.cos(a + bend * k / 12.0), py + ln * k / 12.0 * math.sin(a + bend * k / 12.0)) for k in range(13)]
+        dm.line(pts, fill=int(rng.uniform(50, 170)), width=1)
+    tex = tex + (as_arr(marks.filter(ImageFilter.GaussianBlur(0.7))) * 26.0)[:, :, None]
+    smear = Image.new("L", (ws, hs), 0)
+    dsm = ImageDraw.Draw(smear)
+    for _ in range(5):
+        px, py = rng.uniform(0.1, 0.9) * ws, rng.uniform(0.2, 0.95) * hs
+        a, ln = rng.uniform(-0.4, 0.4), rng.uniform(60, 180)
+        dsm.line((px, py, px + ln * math.cos(a), py + ln * math.sin(a)), fill=int(rng.uniform(90, 200)), width=int(rng.uniform(5, 12)))
+    tex = tex * (1.0 - 0.10 * as_arr(smear.filter(ImageFilter.GaussianBlur(sc(3.0)))))[:, :, None]
+    # dust
+    xp, yp = x * w, y * h
+    edge = np.minimum(np.minimum(xp, w - xp), yp + 30.0)
+    settle = 1.2 * np.exp(-(h - yp) / 7.0) + 0.55 * np.exp(-(h - yp) / 30.0) * np.exp(-edge / 40.0) + 0.30 * np.exp(-edge / 5.0)
+    haze = np.clip(settle * (0.65 + 0.35 * np.clip(mottle(rng, hs, ws, 9) + 0.4, 0, 1.6)), 0, 1)
+    tex = tex + (np.array((126, 120, 110), float)[None, None, :] - tex) * (0.30 * haze)[:, :, None]
+    n = 5200
+    sx, sy = rng.integers(1, ws - 2, n), rng.integers(1, hs - 2, n)
+    keep = rng.random(n) < 0.10 + 0.9 * haze[sy, sx]
+    amt = rng.uniform(8, 42, n) * keep
+    np.add.at(tex, (sy, sx), amt[:, None] * np.array((1.0, 0.97, 0.9))[None, :])
+    np.add.at(tex, (sy, sx + 1), 0.5 * amt[:, None] * np.array((1.0, 0.97, 0.9))[None, :])
+    return tex
+
+
+def cabinet(img):
+    """The cabinet, covered in black vinyl, and the rear panel set back into it: the cabinet's edge
+    shades the panel along its top and left, and the opening's far wall catches the light."""
+    x0, y0, x1, y1 = BACK_PANEL
+    ws, hs = img.size
+    rng = np.random.default_rng(411)
+    m = Image.new("L", (ws, hs), 0)
+    ImageDraw.Draw(m).rounded_rectangle((sc(x0), sc(y0), sc(x1) - 1, sc(y1) - 1), sc(5), fill=255)
+    M = as_arr(m)
+    pebble = gblur(rng.normal(0, 1, (hs, ws)), 1.5) * 1.5
+    dif, spec = shade(pebble + relief(1.0 - M, sc(3.2), depth=sc(3.0), convex=True), amb=0.40, gloss=0.22, shin=9.0, fill=0.3)
+    out = np.array(VINYL, float)[None, None, :] * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    panel = np.zeros((hs, ws, 3))
+    panel[sc(y0):sc(y1), sc(x0):sc(x1)] = rear_paint(x1 - x0, y1 - y0)
+    # the opening's wall on the lower right, lit; then the cabinet's shadow on the panel
+    def moved(dx, dy):
+        sh = Image.new("L", (ws, hs), 0)
+        sh.paste(m, (sc(dx), sc(dy)))
+        return as_arr(sh)
+    far = M * (1.0 - moved(-2.2, -2.2))
+    yl = (np.arange(hs)[:, None] + 0.5) / S
+    ledge = smooth(yl, y1 - 4.0, y1 - 1.5) * np.clip(0.55 + mottle(rng, hs, ws, 14) * 0.5, 0, 1)          # dust lies on the bottom wall
+    wall = np.array(VINYL, float)[None, None, :] * (3.0 + 0.5 * gblur(rng.normal(0, 1, (hs, ws)), 1.0))[:, :, None]
+    wall = wall + (np.array((138, 132, 120), float)[None, None, :] - wall) * (0.55 * ledge)[:, :, None]
+    shadow = M * (1.0 - gblur(moved(5.0, 7.0), sc(4.5)))
+    close = M * (1.0 - gblur(M, sc(3.0))) * 2.0
+    panel = panel * (1.0 - 0.70 * np.clip(shadow, 0, 1) - 0.16 * np.clip(close, 0, 1))[:, :, None]
+    out = over(out, over(panel, wall, far / np.maximum(M, 1e-6)), M)
+    img.paste(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB"), (0, 0))
+
+
+def xlr(img, cx, cy, male):
+    """A three-pin audio connector in its die-cast flange, two screws on the diagonal. Female (the
+    inputs): the rubber insert with its three numbered contacts and keyway, the gap the plug's shell
+    enters, the latch's push tab. Male (the outputs): the shell, and three pins standing on its
+    floor in the shell's shadow."""
+    w, h = 76, 92
+    x, y = grid(w, h)
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    rng = np.random.default_rng(int(cx))
+    dfl = rbox(x, y, 31.0, 37.0, 6.0)
+    fl = aa(dfl)
+    drop(img, fl, cx, cy, 2.2, 3.4, 3.0, 0.55)
+    drop(img, fl, cx, cy, 0.6, 1.0, 0.9, 0.55)
+    R0 = 24.6
+    z = rounded(dfl, 1.5, 2.2) + 1.4 * np.clip(1.0 - ((r - R0 - 1.8) / 2.8) ** 2, 0, 1)
+    rgb = metal(z, ZINC, polish=0.16, gloss=0.40, shin=9.0) * (1.0 + 0.035 * gblur(rng.normal(0, 1, z.shape), 1.2) * 3.0)[:, :, None]
+    facing = -(np.cos(th) * LIGHT_XY[0] + np.sin(th) * LIGHT_XY[1])       # +1 on the wall that faces the light
+    op = aa(R0 - r)
+    if male:
+        Rf = 20.0
+        t = np.clip((r - Rf) / (R0 - Rf), 0, 1)
+        wl = 0.13 + 0.80 * np.clip(facing, 0, 1) ** 1.4 * (0.45 + 0.55 * t) + 0.10 * np.clip(-facing, 0, 1) * t
+        wl = wl + 0.5 * np.exp(-((th - 0.93) / 0.16) ** 2) * t                # the streak a turned bore shows
+        cav = np.array(NICKEL, float)[None, None, :] * wl[:, :, None]
+        latch = aa(rbox(x, y + (R0 + Rf) / 2.0, 3.2, 1.6, 0.4))               # the latch's window in the shell
+        cav = cav * (1.0 - 0.85 * latch)[:, :, None]
+        inlight = smooth(Rf - np.hypot(x - 4.5, y - 6.5), -2.5, 2.5)
+        floor = np.array((34, 35, 37), float)[None, None, :] * (0.28 + 0.72 * inlight)[:, :, None]
+        pins = [(-7.4, -4.4), (7.4, -4.4), (0.0, 7.8)]
+        for px, py in pins:                                                   # each pin's shadow on the floor
+            seg = np.clip(((x - px * 0.84) * 0.6 + (y - py * 0.84) * 0.8) / 7.0, 0, 1)
+            dsh = 2.3 - np.hypot(x - px * 0.84 - 0.6 * 7.0 * seg, y - py * 0.84 - 0.8 * 7.0 * seg)
+            floor = floor * (1.0 - 0.75 * smooth(dsh, -1.2, 0.8))[:, :, None]
+        cav = over(cav, floor, aa(Rf - r))
+        for px, py in pins:                                                   # the pin: seen along its length, its tip toward us
+            for k in np.linspace(0.84, 0.97, 9):
+                dp = 2.25 * (0.9 + 0.1 * k / 0.97) - np.hypot(x - px * k, y - py * k)
+                side = 0.30 + 0.5 * (k - 0.84) / 0.13
+                cav = over(cav, np.array(NICKEL, float)[None, None, :] * side * np.ones_like(z)[:, :, None], aa(dp))
+            dp = 2.5 - np.hypot(x - px * 0.97, y - py * 0.97)
+            ztip = np.sqrt(np.clip(3.4 ** 2 - (x - px * 0.97) ** 2 - (y - py * 0.97) ** 2, 0, None))
+            cav = over(cav, metal(ztip, NICKEL, polish=0.55, gloss=0.9, shin=20.0), aa(dp))
+    else:
+        Ri = 20.0
+        t = np.clip((r - Ri) / (R0 - Ri), 0, 1)
+        cav = np.array(NICKEL, float)[None, None, :] * (0.03 + 0.42 * np.clip(facing, 0, 1) ** 2 * t ** 1.5)[:, :, None]
+        holes = [(-7.6, -4.6), (7.6, -4.6), (0.0, 8.0)]
+        zi = rounded(Ri - r, 1.3, 1.3)
+        hol = np.zeros_like(z)
+        for px, py in holes:
+            dh = 3.0 - np.hypot(x - px, y - py)
+            zi = zi - 2.2 * smooth(dh, -0.9, 0.4)
+            hol = np.maximum(hol, aa(dh - 0.5))
+        key = aa(rbox(x, y + Ri - 1.5, 2.7, 3.4, 0.5))
+        zi = zi - 2.0 * key
+        ins = molded(zi, (38, 39, 41), gloss=0.16, shin=7.0)
+        ins = ins * (1.0 + 0.05 * gblur(rng.normal(0, 1, z.shape), 1.0) * 3.0)[:, :, None]
+        for px, py in holes:                                                  # the contact down in its hole
+            glint = np.clip(2.1 - np.hypot(x - px - 0.9, y - py - 1.0), 0, 1) * hol
+            ins = over(ins, np.array((10, 10, 10), float)[None, None, :] + glint[:, :, None] * np.array(BRASS, float)[None, None, :] * 0.42, hol)
+        ins = ins * (1.0 - 0.85 * key)[:, :, None]
+        cav = over(cav, ins, aa(Ri - r))
+    rgb = over(rgb, cav, op)
+    if not male:                                                              # the push tab, in its slot
+        dt = rbox(x, y + 31.0, 6.6, 3.3, 1.2)
+        rgb = rgb * (1.0 - 0.8 * aa(dt + 0.9))[:, :, None]
+        rgb = over(rgb, metal(rounded(dt, 1.6, 1.8), NICKEL, polish=0.45, gloss=0.8, shin=14.0), aa(dt))
+    part = rgba(rgb, fl)
+    if not male:
+        dn = ImageDraw.Draw(part)
+        for (px, py), num in zip(holes, "213"):
+            off = (-5.3, -4.6) if num == "2" else (5.3, -4.6) if num == "1" else (5.6, 2.0)
+            dn.text(((px + off[0] + w / 2) * BQ, (py + off[1] + h / 2) * BQ), num, font=bfont(5.2), fill=(104, 106, 108, 255), anchor="mm")
+    for k, (sx, sy) in enumerate(((-22.5, -28.5), (22.5, 28.5))):
+        hd, _ = head_img(3.7, 0.5 + 0.9 * k + cx * 0.01, NICKEL)
+        ring = Image.new("RGBA", hd.size, (0, 0, 0, 0))
+        ImageDraw.Draw(ring).ellipse((1, 1, hd.width - 2, hd.height - 2), fill=(0, 0, 0, 120))
+        pos = (int((sx + w / 2) * BQ - hd.width / 2), int((sy + h / 2) * BQ - hd.height / 2))
+        part.alpha_composite(ring.filter(ImageFilter.GaussianBlur(BQ * 0.5)), (pos[0] + BQ // 2, pos[1] + BQ // 2))
+        part.alpha_composite(hd, pos)
+    lay(img, part, cx, cy)
+
+
+def din_socket(img, cx, cy, k=1.25):
+    """The eight-pin REMOTE socket: a plated flange with two ears, riveted on; the shield ring with
+    its key at the bottom; the black insert with its contacts on a horseshoe."""
+    w, h = int(76 * k), int(44 * k)
+    x, y = grid(w, h)
+    x, y = x / k, y / k
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    dfl = np.maximum(rbox(x, y, 31.0, 9.5, 9.5), 15.5 - r)
+    fl = aa(dfl * k)
+    drop(img, fl, cx, cy, 1.8, 2.8, 2.4, 0.55)
+    drop(img, fl, cx, cy, 0.5, 0.9, 0.8, 0.5)
+    R0, Rf = 12.2, 10.4
+    z = rounded(dfl, 1.2, 1.4) + 1.6 * np.clip(1.0 - ((r - R0 - 1.5) / 2.2) ** 2, 0, 1)
+    for sx in (-23.5, 23.5):
+        z = z + 1.1 * rounded(3.0 - np.hypot(x - sx, y), 2.6, 1.0)             # the rivets' heads
+    rgb = metal(z * k, NICKEL, polish=0.30, gloss=0.6, shin=12.0)
+    facing = -(np.cos(th) * LIGHT_XY[0] + np.sin(th) * LIGHT_XY[1])
+    t = np.clip((r - Rf) / (R0 - Rf), 0, 1)
+    cav = np.array(NICKEL, float)[None, None, :] * (0.10 + 0.75 * np.clip(facing, 0, 1) ** 1.4 * (0.4 + 0.6 * t))[:, :, None]
+    inlight = smooth(Rf - np.hypot(x - 2.6, y - 3.6), -1.8, 1.8)
+    floor = np.array((30, 31, 33), float)[None, None, :] * (0.30 + 0.70 * inlight)[:, :, None]
+    for i in range(8):
+        a = math.radians(-135 + 45 * i)
+        px, py = (0.0, 0.0) if i == 7 else (6.3 * math.sin(a), -6.3 * math.cos(a))
+        hd = np.hypot(x - px, y - py)
+        floor = over(floor, np.array((6, 6, 7), float)[None, None, :] * np.ones_like(z)[:, :, None], aa((1.25 - hd) * k))
+        floor = floor + (np.clip(1.0 - np.abs(hd - 1.5) / 0.5, 0, 1) * np.clip(-(x - px) * LIGHT_XY[0] - (y - py) * LIGHT_XY[1], 0, 1) * 34.0)[:, :, None]
+    cav = over(cav, floor, aa((Rf - r) * k))
+    key = aa(rbox(x, y - 9.6, 1.9, 2.0, 0.5) * k)
+    cav = over(cav, np.array(NICKEL, float)[None, None, :] * 0.62 * np.ones_like(z)[:, :, None], key)
+    rgb = over(rgb, cav, aa((R0 - r) * k))
+    lay(img, rgba(rgb, fl), cx, cy)
+
+
+def mains_inlet(img, cx, cy):
+    """The mains inlet: a black molded flange held by two screws, and the molded recess with its
+    three blades standing in it, the ground blade on top."""
+    w, h = 112, 60
+    x, y = grid(w, h)
+    dfl = rbox(x, y, 51.0, 23.0, 5.0)
+    fl = aa(dfl)
+    drop(img, fl, cx, cy, 2.2, 3.4, 3.0, 0.6)
+    drop(img, fl, cx, cy, 0.6, 1.0, 0.9, 0.55)
+
+    def opening(x, y):
+        return np.minimum(np.minimum(27.0 - np.abs(x), 17.5 - np.abs(y)), (36.0 - (np.abs(x) - y)) / math.sqrt(2.0))
+
+    dop = opening(x, y)
+    z = rounded(dfl, 2.0, 2.4) + rounded(rbox(x, y, 32.0, 22.0, 3.0), 1.5, 1.2) - 1.2 * smooth(dop, -1.6, 0.2)
+    for sx in (-41.5, 41.5):
+        z = z - 1.6 * smooth(5.6 - np.hypot(x - sx, y), -1.0, 1.0)             # the screws sit in counterbores
+    rng = np.random.default_rng(71)
+    rgb = molded(z, MOLDED, gloss=0.30, shin=10.0) * (1.0 + 0.05 * gblur(rng.normal(0, 1, z.shape), 1.0) * 3.0)[:, :, None]
+    k = 0.80
+    dfloor = opening(x / k, y / k) * k
+    gy, gx = np.gradient(dop)
+    gn = np.maximum(np.hypot(gx, gy), 1e-9)
+    facing = gx / gn * LIGHT_XY[0] + gy / gn * LIGHT_XY[1]                     # the wall's inward normal toward the light
+    depth = smooth(dop, 0.0, 5.0)
+    wall = np.array(MOLDED, float)[None, None, :] * (0.35 + 2.4 * np.clip(facing, 0, 1) * (1.0 - 0.55 * depth) + 0.15 * (1.0 - depth))[:, :, None]
+    inlight = smooth(opening((x - 5.0) / k, (y - 7.0) / k) * k, -2.5, 2.5)
+    floor = np.array((20, 20, 21), float)[None, None, :] * (0.30 + 0.75 * inlight)[:, :, None]
+    blades = [(0.0, -5.0), (-15.0, 4.5), (15.0, 4.5)]
+    for px, py in blades:
+        dsh = rbox(x - px * k - 3.6, y - py * k - 5.0, 2.6 + 3.0, 4.2 + 4.2, 1.0)
+        floor = floor * (1.0 - 0.7 * smooth(dsh, -1.5, 1.0))[:, :, None]
+    cav = over(wall, floor, aa(dfloor))
+    for px, py in blades:
+        for kk in np.linspace(k, 0.95, 10):
+            f = (kk - k) / (0.95 - k)
+            cav = over(cav, np.array(NICKEL, float)[None, None, :] * (0.22 + 0.38 * f) * np.ones_like(z)[:, :, None],
+                       aa(rbox(x - px * kk, y - py * kk, 2.3 * kk / 0.95, 4.5 * kk / 0.95, 0.6)))
+        dt = rbox(x - px * 0.95, y - py * 0.95, 2.3, 4.5, 0.7)
+        cav = over(cav, metal(rounded(dt, 1.4, 1.0), NICKEL, polish=0.45, gloss=0.8, shin=12.0), aa(dt))
+    rgb = over(rgb, cav, aa(dop))
+    part = rgba(rgb, fl)
+    for i, sx in enumerate((-41.5, 41.5)):
+        hd, _ = head_img(4.2, 0.4 + 0.7 * i, NICKEL)
+        part.alpha_composite(hd, (int((sx + w / 2) * BQ - hd.width / 2), int(h / 2 * BQ - hd.height / 2)))
+    lay(img, part, cx, cy)
+
+
+def fuse_holder(img, cx, cy, k=1.25):
+    """A panel fuse holder: a black molded flange, and the fluted cap with its screwdriver slot."""
+    w = int(48 * k)
+    x, y = grid(w, w)
+    x, y = x / k, y / k
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    fl = aa((17.0 - r) * k)
+    drop(img, fl, cx, cy, 2.6, 4.0, 3.0, 0.6)
+    drop(img, fl, cx, cy, 0.6, 1.0, 0.9, 0.55)
+    z = rounded(17.0 - r, 1.6, 2.2)
+    Rc = 11.6 + 0.45 * np.cos(th * 18)                                        # the cap's fluted grip
+    cap = rounded(Rc - r, 2.6, 5.0) + 1.6 * np.clip(1.0 - (r / 11.6) ** 2, 0, 1)
+    u, v = x * math.cos(0.5) + y * math.sin(0.5), -x * math.sin(0.5) + y * math.cos(0.5)
+    slot = smooth(np.minimum(1.25 - np.abs(v), 7.4 - np.abs(u)), -0.5, 0.5)
+    z = z + cap - 2.4 * slot
+    rgb = molded(z * k, (34, 34, 36), gloss=0.9, shin=26.0) * (1.0 - 0.6 * slot)[:, :, None]
+    rgb = rgb + (mirror(z * k) * 58.0 - 14.0)[:, :, None]                     # polished phenolic mirrors the room a little
+    rgb = rgb * (1.0 - 0.5 * smooth(Rc + 2.6 - np.hypot(x - 1.2, y - 1.8), 0.0, 2.6) * (1.0 - aa((Rc - r) * k)))[:, :, None]   # the cap's shadow on its flange
+    lay(img, rgba(rgb, fl), cx, cy)
+
+
+def ground_post(img, cx, cy, k=1.3):
+    """The ground binding post: a knurled, plated thumb nut on its threaded stud, over a washer."""
+    w = int(44 * k)
+    x, y = grid(w, w)
+    x, y = x / k, y / k
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    rng = np.random.default_rng(13)
+    wa = aa((14.0 - r) * k)
+    drop(img, wa, cx, cy, 1.0, 1.6, 1.4, 0.6)
+    Rn = 10.6 + 0.30 * np.sign(np.cos(th * 30)) * smooth(np.abs(np.cos(th * 30)), 0.0, 0.5)   # the knurl
+    nut = aa((Rn - r) * k)
+    z = rounded(14.0 - r, 0.8, 0.9)
+    zn = rounded(Rn - r, 2.4, 6.0) + 0.5 * np.clip(1.0 - np.abs(r - 7.4) / 1.0, 0, 1)
+    stud = aa((4.3 - r) * k)
+    zs = 1.6 * rounded(4.3 - r, 1.0, 1.0) + 0.25 * np.cos(r * 5.2)
+    u, v = x * math.cos(2.2) + y * math.sin(2.2), -x * math.sin(2.2) + y * math.cos(2.2)
+    sl = smooth(0.8 - np.abs(v), -0.4, 0.4) * stud
+    rings = rng.normal(0, 1, 200)[np.clip((r * 6).astype(int), 0, 199)] * 0.035
+    rgb = metal(z * k, ZINC, polish=0.2, gloss=0.4, shin=10.0)
+    rgb = rgb * (1.0 - 0.5 * smooth(Rn + 3.0 - np.hypot(x - 1.6, y - 2.4), 0.0, 3.0) * (1.0 - nut))[:, :, None]   # the nut's shadow on the washer
+    rgb = over(rgb, metal(zn * k, NICKEL, polish=0.55, gloss=0.8, shin=16.0) * (1.0 + rings * (r < Rn - 2.4))[:, :, None], nut)
+    rgb = over(rgb, metal((zs - 1.2 * sl) * k, BRASS, polish=0.35, gloss=0.7, shin=14.0) * (1.0 - 0.6 * sl)[:, :, None], stud)
+    rgb = rgb * (1.0 - 0.55 * np.clip(1.0 - np.abs(r - 4.5) / 0.6, 0, 1))[:, :, None]
+    drop(img, nut, cx, cy, 3.0, 4.4, 2.6, 0.5)
+    lay(img, rgba(rgb, np.maximum(wa, nut)), cx, cy)
+
+
+def toggle_image(up):
+    """A chrome bat-handle toggle switch, seen from behind the machine: the keyed lock washer (its
+    tab at nine o'clock, in the panel's key hole), the hex nut, the threaded bushing with its
+    keyway, and the bat coming out of the bushing toward the viewer, thrown up (on) or down (off).
+    The bat is a solid of revolution on an axis tilted from the line of sight, so it widens toward
+    its near end and its shadow falls farther from it the higher it stands."""
+    k = TOG_SCALE
+    w, h = TOG_IMG
+    x, y = grid(w, h)
+    x, y = x / k, y / k
+    r = np.hypot(x, y)
+    sgn = -1.0 if up else 1.0
+    # the washer, nut and bushing
+    dw = np.maximum(27.0 - r, rbox(x + 28.5, y, 4.0, 2.6, 0.8))
+    washer = aa(dw * k)
+    rot = 0.14
+    dhex = 22.0 - np.max(np.stack([np.abs(x * math.cos(rot + i * math.pi / 3) + y * math.sin(rot + i * math.pi / 3)) for i in range(3)]), axis=0)
+    nut = aa(dhex * k)
+    znut = np.clip(np.minimum(6.0, (26.3 - r) * 1.3), 0, None) * smooth(dhex, -0.3, 0.9)
+    dbush = np.minimum(12.6 - r, -rbox(x + 12.6, y, 2.0, 1.5, 0.4))             # its keyway is a notch at nine o'clock
+    bush = aa(dbush * k)
+    zb = rounded(dbush, 1.6, 5.5)
+    hole = aa((8.4 - r) * k)
+    z = (rounded(dw, 0.9, 1.3) + znut + zb - 4.0 * smooth(8.8 - r, 0.0, 1.2)) * k
+    rgb = metal(z, ZINC, polish=0.12, gloss=0.35, shin=9.0)
+    rgb = over(rgb, metal(z, NICKEL, polish=0.55, gloss=0.85, shin=16.0), nut)
+    rgb = over(rgb, metal(z, CHROME, polish=0.65, gloss=0.9, shin=18.0), bush)
+    rgb = rgb * (1.0 - 0.5 * smooth(2.0 - dhex, 0.0, 2.0) * (1.0 - nut) * washer * smooth(x * 0.6 + y * 0.8, -6.0, 10.0))[:, :, None]   # the nut's shadow on the washer
+    rgb = over(rgb, np.array((9, 9, 10), float)[None, None, :] * np.ones_like(z)[:, :, None], hole)
+    rgb = rgb * (1.0 - 0.8 * aa(rbox(x + 31.6, y, 1.3, 2.0, 0.5) * k))[:, :, None]   # the key hole the tab turns into
+    img = Image.new("RGBA", z.shape[::-1], (0, 0, 0, 0))
+
+    def shadow(cover, dx, dy, blur, opacity):
+        a = np.zeros_like(cover)
+        sx, sy = int(round(dx * BQ)), int(round(dy * BQ))
+        a[sy:, sx:] = cover[:cover.shape[0] - sy, :cover.shape[1] - sx]
+        img.alpha_composite(rgba(np.zeros(z.shape + (3,)), gblur(a, blur * BQ) * opacity))
+
+    shadow(washer, 0.5, 0.9, 0.9, 0.55)
+    shadow(washer, 2.2, 3.4, 2.8, 0.50)
+    shadow(nut, 3.4, 5.0, 3.2, 0.30)
+    img.alpha_composite(rgba(rgb, washer))
+    # the bat: spheres swept along its axis
+    tilt = math.radians(40.0)
+    length = 66.0
+    zl = np.full(z.shape, -1e9)
+    lev = np.zeros_like(z)
+    sh = np.zeros_like(z)
+    kx, ky = 0.17, 0.21                                                          # the shadow's throw per unit of height
+    for s in np.linspace(0.0, length, 280):
+        rad = 5.2 + 4.4 * (s / length) ** 1.15
+        zc = 8.0 + s * math.cos(tilt)
+        p = 1.0 + zc / 400.0                                                     # nearer is larger
+        py = sgn * s * math.sin(tilt) * p
+        d2 = x * x + (y - py) ** 2
+        R = rad * p
+        zl = np.maximum(zl, np.where(d2 < R * R, zc + np.sqrt(np.clip(R * R - d2, 0, None)), -1e9))
+        lev = np.maximum(lev, aa((R - np.sqrt(d2)) * k))
+        sh = np.maximum(sh, aa((R - np.hypot(x - kx * zc, y - py - ky * zc)) * k))
+    img.alpha_composite(rgba(np.zeros(z.shape + (3,)), gblur(sh, 1.8 * BQ) * 0.62))
+    # its end is cut square to the axis and gently domed, not a ball
+    ze = 8.0 + (length + 3.5) * math.cos(tilt)
+    ye = sgn * (length + 3.5) * math.sin(tilt) * (1.0 + ze / 400.0)
+    zl = np.minimum(zl, ze - (y - ye) * sgn * math.tan(tilt) - (x * x + (y - ye) ** 2) / 60.0)
+    zl = gblur(np.where(zl < -1e8, 0.0, zl), 2.4) * k
+    dif, spec = shade(zl * BQ, amb=0.3, gloss=0.6, shin=40.0)
+    lum = (mirror(zl) * 1.8 + 0.05) * (0.40 + 0.60 * smooth(zl / k, 9.0, 22.0))   # dark where it leaves the bushing
+    rgbl = np.array(CHROME, float)[None, None, :] * lum[:, :, None] + (255.0 * spec)[:, :, None]
     img.alpha_composite(rgba(rgbl, lev))
     return img.resize(TOG_IMG, Image.LANCZOS)
 
 
-def vent_slots(img, x0, x1, y0, y1, pitch=17, w=7):
-    """Cooling slots punched through the panel: dark, with a lit lower edge and a shaded upper one."""
-    d = ImageDraw.Draw(img, "RGBA")
-    x = x0
-    while x + w <= x1:
-        d.rounded_rectangle((sc(x), sc(y0), sc(x + w), sc(y1)), sc(w / 2), fill=(8, 9, 10, 255))
-        d.rounded_rectangle((sc(x) + S, sc(y0) + S, sc(x + w) - S, sc(y0) + sc(w / 2) + S), sc(w / 2), fill=(0, 0, 0, 120))
-        d.arc((sc(x), sc(y1 - w), sc(x + w), sc(y1)), 20, 160, fill=RULE_HI + (110,), width=S)
-        x += pitch
-
-
-def xlr(img, dl, cx, cy, male):
-    """An XLR connector in its square flange: two fixing screws, the latch tab, the insert with pins
-    (male) or sockets (female)."""
-    fl = 26
-    m = Image.new("L", img.size, 0)
-    ImageDraw.Draw(m).rounded_rectangle((sc(cx - fl), sc(cy - fl), sc(cx + fl), sc(cy + fl)), sc(5), fill=255)
-    cast(img, m, sc(1.0), sc(2.0), sc(2.0), 0.6)
-    face = metal_disc(sc(fl * 1.3), tint=(170, 172, 175), seed=int(cx), contrast=0.6, rim=sc(1.5))
-    face = face.crop((sc(fl * 0.3), sc(fl * 0.3), sc(fl * 0.3) + sc(2 * fl), sc(fl * 0.3) + sc(2 * fl)))
-    msq = rmask_px((sc(2 * fl), sc(2 * fl)), sc(5))
-    img.paste(face, (sc(cx - fl), sc(cy - fl)), msq)
-    for sx, sy in ((cx - fl + 6, cy - fl + 6), (cx + fl - 6, cy + fl - 6)):
-        screw(img, sx, sy, 2.6)
-    ins = metal_disc(sc(18), tint=(30, 31, 33), seed=7, contrast=0.25, rim=sc(2.0))
-    img.alpha_composite(ins, (sc(cx - 18), sc(cy - 18)))
-    d = ImageDraw.Draw(img, "RGBA")
-    for k, (px, py) in enumerate(((-6.5, -4.0), (6.5, -4.0), (0.0, 7.0))):
-        rr = 2.6 if male else 2.2
-        col = (200, 186, 140, 255) if male else (6, 6, 7, 255)
-        d.ellipse((sc(cx + px - rr), sc(cy + py - rr), sc(cx + px + rr), sc(cy + py + rr)), fill=col)
-    d.rounded_rectangle((sc(cx - 4), sc(cy - 22), sc(cx + 4), sc(cy - 17)), sc(1.5), fill=(150, 152, 155, 255))
-
-
-def din_socket(img, cx, cy):
-    """The 8-pin REMOTE socket: a turned ring, a black insert, the pins on a circle and the key."""
-    ring = metal_disc(sc(20), tint=(176, 178, 181), seed=9, contrast=0.8, rim=sc(2.5))
-    m = Image.new("L", img.size, 0)
-    ImageDraw.Draw(m).ellipse((sc(cx - 20), sc(cy - 20), sc(cx + 20), sc(cy + 20)), fill=255)
-    cast(img, m, sc(1.0), sc(2.0), sc(2.0), 0.6)
-    img.alpha_composite(ring, (sc(cx - 20), sc(cy - 20)))
-    d = ImageDraw.Draw(img, "RGBA")
-    d.ellipse((sc(cx - 13), sc(cy - 13), sc(cx + 13), sc(cy + 13)), fill=(16, 17, 18, 255))
-    for k in range(7):
-        a = math.radians(-180 + k * 30)
-        px, py = cx + 7.5 * math.cos(a), cy + 7.5 * math.sin(a) * -1
-        d.ellipse((sc(px - 1.6), sc(py - 1.6), sc(px + 1.6), sc(py + 1.6)), fill=(196, 182, 136, 255))
-    d.ellipse((sc(cx - 1.6), sc(cy - 1.6), sc(cx + 1.6), sc(cy + 1.6)), fill=(196, 182, 136, 255))
-    d.rectangle((sc(cx - 2), sc(cy + 10), sc(cx + 2), sc(cy + 14)), fill=(176, 178, 181, 255))
-
-
-def mains_inlet(img, cx, cy):
-    """An IEC mains inlet: a black molded housing with its sloped corners and the three pins."""
-    w, h = 64, 46
-    poly = [(cx - w / 2, cy - h / 2), (cx + w / 2, cy - h / 2), (cx + w / 2, cy + h / 2 - 12), (cx + w / 2 - 12, cy + h / 2),
-            (cx - w / 2 + 12, cy + h / 2), (cx - w / 2, cy + h / 2 - 12)]
-    m = Image.new("L", img.size, 0)
-    ImageDraw.Draw(m).polygon([(sc(x), sc(y)) for x, y in poly], fill=255)
-    cast(img, m, sc(1.0), sc(2.5), sc(2.5), 0.7)
-    A = as_arr(m)
-    sub = (sc(cx - w / 2 - 4), sc(cy - h / 2 - 4), sc(cx + w / 2 + 4), sc(cy + h / 2 + 4))
-    a = A[sub[1]:sub[3], sub[0]:sub[2]]
-    dif, spec = shade(relief(a, sc(3.0), depth=sc(2.5), convex=True), amb=0.40, gloss=0.30, shin=8.0, fill=0.4)
-    rgb = np.array((34, 35, 37), float)[None, None, :] * dif[:, :, None] + (255.0 * spec)[:, :, None]
-    img.alpha_composite(rgba(rgb, a), sub[:2])
-    d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle((sc(cx - w / 2 + 7), sc(cy - h / 2 + 7), sc(cx + w / 2 - 7), sc(cy + h / 2 - 7)), sc(3), fill=(10, 10, 11, 255))
-    for px, py in ((-11, -3), (11, -3), (0, 9)):
-        d.rounded_rectangle((sc(cx + px - 2.2), sc(cy + py - 4.5), sc(cx + px + 2.2), sc(cy + py + 4.5)), sc(1), fill=(190, 178, 136, 255))
-
-
-def fuse_holder(img, cx, cy):
-    """A screw-in fuse holder: a knurled black cap with a slot, in its threaded collar."""
-    collar = metal_disc(sc(18), tint=(150, 152, 155), seed=11, contrast=0.7, rim=sc(2.0))
-    m = Image.new("L", img.size, 0)
-    ImageDraw.Draw(m).ellipse((sc(cx - 18), sc(cy - 18), sc(cx + 18), sc(cy + 18)), fill=255)
-    cast(img, m, sc(1.0), sc(2.0), sc(2.0), 0.6)
-    img.alpha_composite(collar, (sc(cx - 18), sc(cy - 18)))
-    R = sc(13)
-    rr, th = polar(R)
-    knurl = 0.35 * sc(1) * (np.cos(th * 24) > 0)
-    z = relief(np.clip(R - rr, 0, 1), sc(3.0), depth=sc(3.0), convex=True) + knurl * (rr > R * 0.78)
-    slot = np.clip((sc(1.6) - np.abs(rr * np.sin(th - 0.4))) / sc(0.6), 0, 1) * (rr < R * 0.6)
-    dif, spec = shade(z - slot * sc(1.5), amb=0.38, gloss=0.4, shin=10.0, fill=0.4)
-    rgb = np.array((30, 31, 33), float)[None, None, :] * (dif * (1 - 0.6 * slot))[:, :, None] + (255.0 * spec)[:, :, None]
-    img.alpha_composite(rgba(rgb, np.clip(R - rr, 0, 1)), (sc(cx) - R, sc(cy) - R))
-
-
-def ground_post(img, cx, cy):
-    """A binding post for the ground lead: a knurled nut on a threaded stud."""
-    nut = metal_disc(sc(12), tint=(190, 168, 120), seed=13, contrast=0.9, rim=sc(2.0))
-    m = Image.new("L", img.size, 0)
-    ImageDraw.Draw(m).ellipse((sc(cx - 12), sc(cy - 12), sc(cx + 12), sc(cy + 12)), fill=255)
-    cast(img, m, sc(1.5), sc(3.0), sc(2.5), 0.65)
-    img.alpha_composite(nut, (sc(cx - 12), sc(cy - 12)))
-    d = ImageDraw.Draw(img, "RGBA")
-    d.ellipse((sc(cx - 3.5), sc(cy - 3.5), sc(cx + 3.5), sc(cy + 3.5)), fill=(70, 60, 40, 255))
-
-
-def rating_plate(img):
-    """The rating plate: brushed aluminum, riveted, the lettering engraved and filled black."""
+def credits_plate(img):
+    """The rating plate, here the credits plate: brushed aluminum held by four rivets, the lettering
+    engraved and filled black. The name stands in bare metal in a filled band; the version is
+    stamped into its field digit by digit, the way a serial number is."""
     x0, y0, x1, y1 = BACK_RATING
-    plate_onto(img, BACK_RATING, brushed(x1 - x0, y1 - y0, (190, 192, 194), amount=6.0, seed=301, sheen=0.7), r=4, bevel=1.6, gloss=0.5)
-    for x in (x0 + 10, x1 - 10):
-        for y in (y0 + 10, y1 - 10):
-            screw(img, x, y, 2.8)
+    w, h = x1 - x0, y1 - y0
+    rng = np.random.default_rng(303)
+    size = (sc(w), sc(h))
+    m = rmask_px(size, sc(3))
+    full = Image.new("L", img.size, 0)
+    full.paste(m, (sc(x0), sc(y0)))
+    cast(img, full, sc(1.4), sc(2.2), sc(2.0), 0.62)
+    cast(img, full, sc(0.4), sc(0.7), sc(0.7), 0.5)
+    tex = np.asarray(brushed(w, h, (170, 172, 173), amount=6.5, seed=301, sheen=0.65), dtype=np.float64)
+    tex = tex + (mottle(rng, size[1], size[0], 40) * 2.2)[:, :, None]            # handling has dulled it unevenly
+    dif, spec = shade(relief(as_arr(m), sc(1.4), depth=sc(1.1)), amb=0.35, gloss=0.5, shin=12.0)
+    tex = tex * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    img.paste(Image.fromarray(np.clip(tex, 0, 255).astype(np.uint8), "RGB"), (sc(x0), sc(y0)), m)
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     dl = ImageDraw.Draw(layer, "RGBA")
-    ink = (22, 23, 25)
-    cx = (x0 + x1) / 2
-    text(dl, (cx, y0 + 36), NAME, ddin(34), ink, tracking=10)
-    dl.rectangle((sc(cx - 120), sc(y0 + 60), sc(cx + 120), sc(y0 + 60) + S), fill=OXIDE + (255,))
-    text(dl, (cx, y0 + 80), "\u00bc-INCH 2-TRACK TAPE MACHINE", ddin(14), ink, tracking=2.4)
-    rows = [("MODEL", "UR-1"), ("SERIAL No.", "2026-0001"), ("POWER", "117 V ~ 60 Hz  45 W"), ("TAPE SPEEDS", "3\u00be  7\u00bd  15  30 IPS")]
-    for i, (k, v) in enumerate(rows):
-        y = y0 + 108 + i * 18
-        text(dl, (x0 + 34, y), k, ddin(11.5, bold=False), (60, 62, 66), anchor="lm", tracking=1.4)
-        text(dl, (x0 + 160, y), v, ddin(12.5), ink, anchor="lm", tracking=1.2)
+    ink = PLATE_INK + (255,)
+    lx, rx = x0 + 22, x1 - 22
+    # the name band: filled, the lettering left in bare metal
+    by0, by1 = y0 + 16, y0 + 60
+    dl.rounded_rectangle((sc(lx), sc(by0), sc(rx), sc(by1)), sc(2), fill=ink)
+    cut = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    dc = ImageDraw.Draw(cut, "RGBA")
+    text(dc, (lx + 16, (by0 + by1) / 2 + 0.5), NAME, ddin(31), (255, 255, 255), anchor="lm", tracking=9)
+    text(dc, (rx - 16, (by0 + by1) / 2 + 0.5), "BY ANTHONYTHEINVENTOR", ddin(13), (255, 255, 255), anchor="rm", tracking=2.6)
+    layer.putalpha(ImageChops.subtract(layer.getchannel("A"), cut.getchannel("A")))
+    dl = ImageDraw.Draw(layer, "RGBA")
+    # the fields
+    gy0, gy1 = y0 + 70, y1 - 16
+    gm = (gy0 + gy1) / 2.0
+    gx = rx - 148
+    dl.rounded_rectangle((sc(lx), sc(gy0), sc(rx), sc(gy1)), sc(2), outline=ink, width=S)
+    dl.line((sc(lx), sc(gm), sc(rx), sc(gm)), fill=ink, width=S)
+    dl.line((sc(gx), sc(gy0), sc(gx), sc(gy1)), fill=ink, width=S)
+    fields = [(lx, gy0, "BASED ON", "CHOW TAPE MODEL BY JATIN CHOWDHURY"),
+              (gx, gy0, "TYPE", "UNOFFICIAL PORT"),
+              (lx, gm, "PRESETS BY", "CARTER · SINK · COOLWAV · AEIOU · RK"),
+              (gx, gm, "VERSION", None)]
+    for fx, fy, label, value in fields:
+        text(dl, (fx + 9, fy + 11), label, ddin(8.5, bold=False), (52, 54, 58), anchor="lm", tracking=1.5)
+        if value:
+            text(dl, (fx + 9, fy + (gm - gy0) / 2 + 8), value, ddin(13.5), ink, anchor="lm", tracking=1.5)
     engrave(img, layer, depth=1)
+    # the version, struck with steel stamps: each digit a little out of line, bare metal in the cut
+    stamp_l = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    f = ddin(17)
+    px = sc(gx + 11)
+    for ch in plugin_version():
+        cw = int(math.ceil(f.getlength(ch)))
+        g = Image.new("RGBA", (cw + 16, sc(26)), (0, 0, 0, 0))
+        ImageDraw.Draw(g).text((8, g.height // 2), ch, font=f, fill=(58, 60, 63, 235), anchor="lm")
+        g = g.rotate(float(rng.uniform(-2.2, 2.2)), resample=Image.BICUBIC)
+        stamp_l.alpha_composite(g, (px - 8, sc(gm + (gm - gy0) / 2 + 8) - g.height // 2 + int(round(rng.uniform(-1.6, 1.6)))))
+        px += cw + sc(3.0) + int(round(rng.uniform(-1, 1)))
+    engrave(img, stamp_l, depth=2)
+    for bx in (x0 + 10, x1 - 10):
+        for byy in (y0 + 10, y1 - 10):
+            bolt(img, bx, byy, 3.3, tint=(190, 191, 192), cross=False)
 
 
 def silk(dl, x, y, s, size=12.5, color=None, anchor="mm", tracking=1.6, bold=True):
-    text(dl, (x, y), s, ddin(size, bold=bold), color or CREAM, anchor=anchor, tracking=tracking)
+    text(dl, (x, y), s, ddin(size, bold=bold), color or INK, anchor=anchor, tracking=tracking)
+
+
+def silk_title(dl, x, y, w, title, size=15, gap=12):
+    """A printed block title with a printed rule either side."""
+    tw = text_w(dl, title, ddin(size), 2.0)
+    silk(dl, x + w / 2, y, title, size, tracking=2.0)
+    for a, b in ((x, x + w / 2 - tw / 2 - gap), (x + w / 2 + tw / 2 + gap, x + w)):
+        if b > a:
+            dl.line((sc(a), sc(y), sc(b), sc(y)), fill=INK_DIM + (255,), width=S)
+
+
+def print_ink(img, layer, seed=441):
+    """Lays screen-printed lettering (an RGBA layer) onto the paint: the ink sits on the surface,
+    is a little thin where the screen let less through, has pinholes, and its edge is not quite
+    clean."""
+    rng = np.random.default_rng(seed)
+    a = as_arr(layer.getchannel("A"))
+    hs, ws = a.shape
+    fine = gblur(rng.normal(0, 1, a.shape), 0.8) * 3.0
+    thin = np.clip(mottle(rng, hs, ws, 26) - 0.35, 0, 1.6)
+    a = as_arr(layer.getchannel("A").filter(ImageFilter.GaussianBlur(0.55)))
+    a = np.clip(a * (0.97 - 0.15 * thin + 0.06 * fine), 0, 1)
+    pin = gblur((rng.random(a.shape) < 0.0016).astype(np.float64), 0.7) * 6.0
+    a = a * (1.0 - np.clip(pin, 0, 0.6))
+    am = Image.fromarray((a * 255).astype(np.uint8), "L")
+    edge = Image.new("L", img.size, 0)
+    edge.paste(am, (1, 1))
+    img.paste((0, 0, 0, 255), (0, 0), ImageChops.subtract(edge, am).point(lambda v: int(v * 0.45)))
+    out = layer.copy()
+    out.putalpha(am)
+    img.alpha_composite(out)
+
+
+def ground_mark(dl, x, y):
+    """The ground symbol, printed."""
+    col = INK_DIM + (255,)
+    dl.line((sc(x), sc(y - 7), sc(x), sc(y)), fill=col, width=S)
+    for i, hw in enumerate((7.0, 4.5, 2.0)):
+        dl.line((sc(x - hw), sc(y + 3 * i), sc(x + hw), sc(y + 3 * i)), fill=col, width=S)
 
 
 def draw_back(with_deco=True):
     img = Image.new("RGBA", (sc(W), sc(H)), GROUND + (255,))
-    plate_onto(img, BACK_PANEL, painted(BACK_PANEL[2] - BACK_PANEL[0], BACK_PANEL[3] - BACK_PANEL[1], blend_col(PANEL, (0, 0, 0), 0.12), seed=401),
-               bevel=2.4, gloss=0.16)
+    cabinet(img)
     bx0, by0, bx1, by1 = BACK_PANEL
-    for sx in (bx0 + 14, (bx0 + bx1) / 2, bx1 - 14):
-        for sy in (by0 + 14, by1 - 14):
-            screw(img, sx, sy, 4.6)
-    for sy in ((by0 + by1) / 2,):
-        for sx in (bx0 + 14, bx1 - 14):
-            screw(img, sx, sy, 4.6)
-    vent_slots(img, 96, 1186, 34, 104)
-    rating_plate(img)
-    d = ImageDraw.Draw(img, "RGBA")
+    vent_slots(img, 96, 1184, 34, 94)
+    for sx in (bx0 + 16, (bx0 + bx1) / 2.0, bx1 - 16):
+        for sy in (by0 + 15, by1 - 15):
+            bolt(img, sx, sy, 5.2)
+    for sx in (bx0 + 16, bx1 - 16):
+        bolt(img, sx, (by0 + by1) / 2.0, 5.2)
+    credits_plate(img)
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     dl = ImageDraw.Draw(layer, "RGBA")
-    # the line connectors and the remote socket
-    header(d, dl, 660, 146, 255, "LINE INPUT")
-    header(d, dl, 945, 146, 255, "LINE OUTPUT")
-    for i, (x, lab) in enumerate(((724, "L / 1"), (851, "R / 2"))):
-        xlr(img, dl, x, 214, male=False)
-        silk(dl, x, 262, lab, 11.5, MUTED)
-    for i, (x, lab) in enumerate(((1009, "L / 1"), (1136, "R / 2"))):
-        xlr(img, dl, x, 214, male=True)
-        silk(dl, x, 262, lab, 11.5, MUTED)
-    silk(dl, 787, 296, "+4 dBu  BALANCED", 10.5, MUTED, bold=False)
-    silk(dl, 1072, 296, "+4 dBu  BALANCED", 10.5, MUTED, bold=False)
-    # power
-    header(d, dl, 660, 352, 540, "POWER")
-    din_socket(img, 724, 444)
-    silk(dl, 724, 488, "REMOTE", 11.5, MUTED)
-    ground_post(img, 862, 444)
-    silk(dl, 862, 488, "GND", 11.5, MUTED)
-    fuse_holder(img, 999, 444)
-    silk(dl, 999, 488, "FUSE", 11.5, MUTED)
-    silk(dl, 999, 504, "T 1 A  250 V", 10, MUTED, bold=False)
-    mains_inlet(img, 1136, 444)
-    silk(dl, 1136, 488, "AC IN", 11.5, MUTED)
-    silk(dl, 1136, 504, "117 V ~ 60 Hz", 10, MUTED, bold=False)
-    silk(dl, 930, 566, "CAUTION: TO REDUCE THE RISK OF ELECTRIC SHOCK, DO NOT REMOVE THE COVER.", 9.5, MUTED, bold=False, tracking=1.0)
-    silk(dl, 930, 582, "NO USER-SERVICEABLE PARTS INSIDE.", 9.5, MUTED, bold=False, tracking=1.0)
     # the OVERSAMPLING box
     ox0, oy0, ox1, oy1 = BACK_OS_BOX
-    dl.rounded_rectangle((sc(ox0), sc(oy0), sc(ox1), sc(oy1)), sc(6), outline=MUTED + (255,), width=S)
+    dl.rounded_rectangle((sc(ox0), sc(oy0), sc(ox1), sc(oy1)), sc(6), outline=INK_DIM + (255,), width=S)
     tw = text_w(dl, "OVERSAMPLING", ddin(15), 2.0) + 24
     cxb = (ox0 + ox1) / 2
-    dl.rectangle((sc(cxb - tw / 2), sc(oy0) - S, sc(cxb + tw / 2), sc(oy0) + S), fill=(0, 0, 0, 0))
     layer_clear = Image.new("L", img.size, 0)
     ImageDraw.Draw(layer_clear).rectangle((sc(cxb - tw / 2), sc(oy0) - 2 * S, sc(cxb + tw / 2), sc(oy0) + 2 * S), fill=255)
     layer.putalpha(ImageChops.subtract(layer.getchannel("A"), layer_clear))
-    silk(dl, cxb, oy0, "OVERSAMPLING", 15, CREAM, tracking=2.0)
+    dl = ImageDraw.Draw(layer, "RGBA")
+    silk(dl, cxb, oy0, "OVERSAMPLING", 15, tracking=2.0)
     if with_deco:
         for pid, x, y, cap, up, down_ in BACK_SWITCHES:
-            silk(dl, x, y - 90, up, 13, CREAM)
-            silk(dl, x, y + 90, down_, 13, CREAM)
-            dl.polygon([(sc(x), sc(y - 78)), (sc(x - 4.5), sc(y - 71)), (sc(x + 4.5), sc(y - 71))], fill=MUTED + (255,))
-            dl.polygon([(sc(x), sc(y + 78)), (sc(x - 4.5), sc(y + 71)), (sc(x + 4.5), sc(y + 71))], fill=MUTED + (255,))
-            silk(dl, x, oy1 - 16, cap, 12.5, MUTED, tracking=2.0)
-    engrave(img, layer)
-    return img
+            silk_title(dl, x - 66, y - BACK_CAPTION_UP, 132, cap, size=12.5, gap=9)
+            silk(dl, x, y - BACK_LABEL_OFF, up, 13.5)
+            silk(dl, x, y + BACK_LABEL_OFF, down_, 13.5)
+    # the line connectors
+    silk_title(dl, 660, 132, 255, "LINE INPUT")
+    silk_title(dl, 945, 132, 255, "LINE OUTPUT")
+    for x, lab in ((724, "L / 1"), (851, "R / 2")):
+        xlr(img, x, 204, male=False)
+        silk(dl, x, 262, lab, 11.5, INK_DIM)
+    for x, lab in ((1009, "L / 1"), (1136, "R / 2")):
+        xlr(img, x, 204, male=True)
+        silk(dl, x, 262, lab, 11.5, INK_DIM)
+    silk(dl, 787, 286, "+4 dBu  BALANCED", 10.5, INK_DIM, bold=False)
+    silk(dl, 1072, 286, "+4 dBu  BALANCED", 10.5, INK_DIM, bold=False)
+    # remote, ground and power
+    silk_title(dl, 660, oy0, 540, "POWER")
+    py = 414
+    din_socket(img, 724, py)
+    silk(dl, 724, py + 46, "REMOTE", 11.5, INK_DIM)
+    ground_post(img, 862, py)
+    ground_mark(dl, 862 - 34, py)
+    silk(dl, 862, py + 46, "GND", 11.5, INK_DIM)
+    fuse_holder(img, 992, py)
+    silk(dl, 992, py + 46, "FUSE", 11.5, INK_DIM)
+    silk(dl, 992, py + 62, "T 1 A  250 V", 10, INK_DIM, bold=False)
+    mains_inlet(img, 1128, py)
+    silk(dl, 1128, py + 46, "AC IN", 11.5, INK_DIM)
+    silk(dl, 1128, py + 62, "117 V ~ 60 Hz  45 W", 10, INK_DIM, bold=False)
+    silk(dl, 930, 548, "CAUTION: TO REDUCE THE RISK OF ELECTRIC SHOCK, DO NOT REMOVE THE COVER.", 9.5, INK_DIM, bold=False, tracking=1.0)
+    silk(dl, 930, 564, "NO USER-SERVICEABLE PARTS INSIDE.", 9.5, INK_DIM, bold=False, tracking=1.0)
+    print_ink(img, layer)
+    # the lens: a little darker toward the corners
+    ws, hs = img.size
+    vx, vy = np.linspace(-1, 1, ws)[None, :], np.linspace(-1, 1, hs)[:, None]
+    a = np.asarray(img.convert("RGB"), dtype=np.float64) * (1.0 - 0.13 * np.clip((vx * vx + vy * vy) / 2.0, 0, 1) ** 1.5)[:, :, None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
 
 
 # --------------------------------------------------------------------------------------------
@@ -1918,7 +2424,7 @@ def key_def(w, h, bx, caption, switch=None):
 def toggle_def(w, h):
     """A rear-panel toggle switch: the lever up while the parameter is on (Linear Phase, 4x)."""
     children = [focus_entry(w, h)]
-    bx, by = (w - TOG_IMG[0]) // 2, (h - TOG_IMG[1]) // 2
+    bx, by = (w - TOG_IMG[0]) // 2, BACK_TOUCH[2] - TOG_IMG[1] // 2
     children.append(G.entry("toggle", "Button", G.button_data("toggle_up.png", "toggle_down.png", 1, 1),
                             "%d %d %d %d" % ((bx, by) + TOG_IMG), "No", "Show", "Always"))
     return G.component_definition(G.control_actions("menu overlay", double_click=False), children, "00000000")
