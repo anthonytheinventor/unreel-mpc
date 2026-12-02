@@ -1,7 +1,7 @@
 // input_filters.h: the Linkwitz-Riley low cut and high cut at the input, and the optional makeup that
 // adds the removed bands back (delayed by the chain's latency) at the output.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Input_Filters/InputFilters.cpp and
 // LinkwitzRileyFilter.h), copyright (C) Jatin Chowdhury, GPL-3.0, on 2026-11-30 (GPL-3.0 section 5a).
 // Changes: two lanes; per control block. Upstream's LinkwitzRileyFilter::snapToZero works on copies of

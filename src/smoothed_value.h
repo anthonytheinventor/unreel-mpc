@@ -1,6 +1,6 @@
 // smoothed_value.h: JUCE's SmoothedValue (linear and multiplicative ramps over a fixed number of steps).
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Transcribed from JUCE 6 (juce_audio_basics/utilities/juce_SmoothedValue.h, at the commit
 // AnalogTapeModel 2.11.4 pins), copyright (C) Raw Material Software Limited, used under GPL-3.0, on
 // 2026-11-30. Same stepping rules in the same type (float or double); only the members the port uses.

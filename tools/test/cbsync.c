@@ -3,10 +3,10 @@
 // tempo changing, bars in 3/4, triplets, letting go when Rate is turned and when a program is chosen, Tape,
 // and a sync kept through a saved state. Desktop test tool only (Linux; ARM builds under qemu).
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 //
 // Build: aarch64-linux-gnu-gcc -O1 -I ../../framework -o cbsync tools/test/cbsync.c -ldl -lm
-// Use:   qemu-aarch64 -L /usr/aarch64-linux-gnu ./cbsync "build/<folder>/VST/coercivity-arm64.so"
+// Use:   qemu-aarch64 -L /usr/aarch64-linux-gnu ./cbsync "build/<folder>/VST/unreel-arm64.so"
 #include <dlfcn.h>
 #include <math.h>
 #include <stdint.h>

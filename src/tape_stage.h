@@ -2,7 +2,7 @@
 // ramped Drive / Saturation / Bias, makeup gain, 2x down, a 35 Hz DC blocker, and the crossfade when
 // the stage is switched on or off.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Hysteresis/HysteresisProcessor.cpp and
 // Plugin/Source/Processors/BypassProcessor.h), copyright (C) Jatin Chowdhury, GPL-3.0, on 2026-11-30
 // (GPL-3.0 section 5a). Changes:
@@ -10,7 +10,7 @@
 //     the default, and Linear Phase); the filters switched to start from silence (upstream keeps two
 //     oversamplers and the one switched to resumes from where it last stopped);
 //   - upstream works per host block; the port works per control block of a fixed 64 frames (see
-//     Coercivity.cpp), so the sound does not depend on the MPC's buffer size. Everything upstream does
+//     Unreel.cpp), so the sound does not depend on the MPC's buffer size. Everything upstream does
 //     once per block (reading the knobs, starting a ramp, the on/off crossfade, flushing tiny filter
 //     states) happens once per control block, with the same per-sample arithmetic in between;
 //   - V1 mode, NR8 and the bias oscillator are left out.

@@ -4,10 +4,10 @@
 // Expected: initialDelay 41 at resume, IOChanged 86 then 41 about 0.5 s after each settled switch,
 // none while stopped. Desktop test tool only (Linux; ARM builds run under qemu).
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 //
 // Build: aarch64-linux-gnu-gcc -O1 -I ../../framework -o cbhost tools/test/cbhost.c -ldl
-// Use:   qemu-aarch64 -L /usr/aarch64-linux-gnu ./cbhost "build/<folder>/VST/coercivity-arm64.so"
+// Use:   qemu-aarch64 -L /usr/aarch64-linux-gnu ./cbhost "build/<folder>/VST/unreel-arm64.so"
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdint.h>

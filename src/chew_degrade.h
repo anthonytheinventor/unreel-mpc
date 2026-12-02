@@ -1,6 +1,6 @@
 // chew_degrade.h: the chew (crinkled tape dropouts) and degrade (noise, lowpass and gain wander) stages.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Chew/ChewProcessor.cpp, Dropout.h,
 // Plugin/Source/Processors/Degrade/DegradeProcessor.cpp, DegradeNoise.h, DegradeFilter.h and
 // GainProcessor.h), copyright (C) Jatin Chowdhury, GPL-3.0, with chowdsp_utils' LevelDetector

@@ -1,7 +1,7 @@
 // oversampler2x_fir.h: 2x up and down with linear-phase half-band FIR filters, two lanes (the
 // tape stage's "Linear Phase" oversampling).
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Transcribed from JUCE 6 (juce_dsp/processors/juce_Oversampling.cpp,
 // Oversampling2TimesEquirippleFIR, at the commit AnalogTapeModel 2.11.4 pins), copyright (C) Raw
 // Material Software Limited, used under GPL-3.0, on 2026-11-30. Changes: float in two lanes instead

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""make_skin.py - draws the Coercivity tape machine and writes the hand-made MPC skin.
+"""make_skin.py - draws the UNREEL tape machine and writes the hand-made MPC skin.
 
-    python plugins/Coercivity/tools/make_skin.py [--preview DIR]
+    python plugins/UNREEL/tools/make_skin.py [--preview DIR]
 
 Reads   build/params.json        (written by tools/build.py; run a build first)
-        src/Coercivity.cpp       (the film strips' frame counts, kReelFrames and kMeterFrames)
+        src/Unreel.cpp       (the film strips' frame counts, kReelFrames and kMeterFrames)
         tools/fonts/*.ttf        (D-DIN, for the engraved lettering)
 Writes  skins/TUI.json, skins/Q-Links.json and every PNG they use (the folder is emptied first)
         DIR/*.png                (1280 x 800 previews of each page; default build/preview)
@@ -32,7 +32,7 @@ One+ (3.10.1) by the VHS Vibes, French 36 and CHIMERA MPC skins: no fixed-text l
 Max[...] / Min[...] handles.
 
 Moving parts follow display-only parameters the plugin updates (see notifierMain in
-src/Coercivity.cpp):
+src/Unreel.cpp):
     Reel (46)        frame k turns both reels k * 120 / kReelFrames degrees counterclockwise,
                      the way they turn in play on this tape path (three spokes, so it loops)
     Level In (47),   frame k puts the needle at -20 + 0.5 k VU on the printed scale; the scale
@@ -63,10 +63,10 @@ import gen_ui as G  # noqa: E402  (the SDK's generator: reused for its JSON buil
 
 SKINS = os.path.join(PROJECT, "skins")
 PARAMS = os.path.join(PROJECT, "build", "params.json")
-SOURCE = os.path.join(PROJECT, "src", "Coercivity.cpp")
+SOURCE = os.path.join(PROJECT, "src", "Unreel.cpp")
 FONT_DIR = os.path.join(HERE, "fonts")
 
-NAME = "COERCIVITY"                # the badge; a rename is this constant and a regenerated skin
+NAME = "UNREEL"                # the badge; a rename is this constant and a regenerated skin
 SUBLINE = "\u00bc-INCH 2-TRACK"
 
 # --------------------------------------------------------------------------------------------
@@ -162,7 +162,7 @@ PARAM_NAMES = {
     50: "Flutter Sync", 51: "Wow Sync",
 }
 STEP_ENDS = {50: ("FREE", "1/1"), 51: ("FREE", "8 BARS")}
-# Choice parameters' entries, for the menu overlay and the Q-Link knob's steps (src/Coercivity.cpp)
+# Choice parameters' entries, for the menu overlay and the Q-Link knob's steps (src/Unreel.cpp)
 CHOICES = {
     19: None,   # MODE_CHOICES, below
     49: ["Min Phase", "Linear Phase"],
@@ -174,7 +174,7 @@ MODE_CHOICES = ["RK2", "RK4", "NR4", "STN"]
 MODE_KEYS_X = [DECK_LEFT_KEYS[0] + MODE_STEP * i for i in range(len(MODE_CHOICES))]
 assert MODE_KEYS_X[-1] + MODE_KEY_W == DECK_LEFT_KEYS[2] + KEY_W, "the Mode keys must fill the span of the first three key places"
 
-# Stage switch -> the controls that do nothing while it is off (src/Coercivity.cpp). Mid/Side is
+# Stage switch -> the controls that do nothing while it is off (src/Unreel.cpp). Mid/Side is
 # not one: Balance and Stereo Makeup act with it on or off.
 STAGES = {
     15: ("Tape", [16, 17, 18]),
@@ -1831,7 +1831,7 @@ def with_chrome(tab, pi):
     d = ImageDraw.Draw(scr)
     f = preview_font(22, "Medium")
     d.rectangle((0, 0, 1280, 109), fill=(30, 30, 31))
-    d.text((24, 40), "Coercivity", font=f, fill=(210, 210, 210))
+    d.text((24, 40), "UNREEL", font=f, fill=(210, 210, 210))
     d.text((1256, 40), "MPC header (stand-in)", font=f, fill=(90, 90, 92), anchor="ra")
     scr.paste(tab, (0, 110))
     d.rectangle((0, 738, 1280, 800), fill=(30, 30, 31))
@@ -1874,7 +1874,7 @@ def check_pages():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Draws the Coercivity skin.")
+    ap = argparse.ArgumentParser(description="Draws the UNREEL skin.")
     ap.add_argument("--preview", default=os.path.join(PROJECT, "build", "preview"), help="folder for the preview pictures")
     args = ap.parse_args()
     params = load_params()

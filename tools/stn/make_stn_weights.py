@@ -1,5 +1,5 @@
 """Convert upstream's STN hysteresis models (Plugin/Source/Processors/Hysteresis/STN_Models/*.json,
-AnalogTapeModel, GPL-3.0) into src/stn_weights.inc for Coercivity.
+AnalogTapeModel, GPL-3.0) into src/stn_weights.inc for UNREEL.
 
 Usage: python make_stn_weights.py <STN_Models dir> <out stn_weights.inc>
 

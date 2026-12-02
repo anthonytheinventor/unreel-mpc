@@ -1,5 +1,5 @@
 {
-  "name": "Coercivity",
+  "name": "UNREEL",
   "manufacturer": "anthonytheinventor",
   "version": "1.0.0",
   "format": "vst2",
@@ -8,7 +8,7 @@
   "numInputs": 2,
   "numOutputs": 2,
   "category": "Effect",
-  "shortName": "Coercivity",
+  "shortName": "UNREEL",
   "knobs": [
     {
       "parameter": 16,
@@ -37,9 +37,9 @@
       "label": "Mix"
     }
   ],
-  "file32": "VST/coercivity-arm32.so",
-  "file64": "VST/coercivity-arm64.so",
-  "description": "Coercivity: a tape machine model for the MPC, ported from CHOW Tape Model (GPL-3.0).",
+  "file32": "VST/unreel-arm32.so",
+  "file64": "VST/unreel-arm64.so",
+  "description": "UNREEL: a tape machine model for the MPC, ported from CHOW Tape Model (GPL-3.0).",
   "author": "anthonytheinventor",
   "url": "",
   "license": "GPL-3.0-or-later"

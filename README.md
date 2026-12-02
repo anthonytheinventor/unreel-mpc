@@ -1,9 +1,9 @@
-# Coercivity
+# UNREEL
 
 A tape machine effect for Akai MPC standalone hardware and the MPC Sample (Knob FX), built with the
 MPC Plugin SDK by anthonytheinventor.
 
-Coercivity is a port of [CHOW Tape Model](https://github.com/jatinchowdhury18/AnalogTapeModel) by
+UNREEL is a port of [CHOW Tape Model](https://github.com/jatinchowdhury18/AnalogTapeModel) by
 Jatin Chowdhury (Chowdhury DSP), release 2.11.4. It is an unofficial port, not made or endorsed by
 Chowdhury DSP.
 

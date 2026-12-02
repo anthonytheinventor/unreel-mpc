@@ -1,6 +1,6 @@
 // bypass.h: the one-block crossfade upstream uses when a stage is switched on or off.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/BypassProcessor.h), copyright (C) Jatin
 // Chowdhury, GPL-3.0, on 2026-11-30 (GPL-3.0 section 5a). Changes: per control block instead of per
 // host block; the unprocessed signal is taken sample by sample instead of copied as a block.

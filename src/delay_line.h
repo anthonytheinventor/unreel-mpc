@@ -1,6 +1,6 @@
 // delay_line.h: a two-lane delay buffer and the fractional reads upstream uses.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // The reads are transcribed from JUCE 6 (juce_dsp/processors/juce_DelayLine.h: Lagrange3rd,
 // Thiran), copyright (C) Raw Material Software Limited, and chowdsp_utils
 // (chowdsp_DelayInterpolation.h: Lagrange5th, Lagrange3rd), copyright (C) Chowdhury DSP, both used

@@ -1,6 +1,6 @@
 // compression.h: the soft compressor, run at 2x.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Compression/CompressionProcessor.cpp),
 // copyright (C) Jatin Chowdhury, GPL-3.0, with chowdsp_utils' LevelDetector and SIMD decibel helpers
 // and JUCE 6's float oversampler with integer latency (GPL-3.0), on 2026-11-30 (GPL-3.0 section 5a).

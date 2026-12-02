@@ -1,7 +1,7 @@
 // hysteresis.h: the Jiles-Atherton tape magnetization model with upstream's RK2, RK4 and NR4 solvers,
 // in single precision with the two channels as two lanes.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Hysteresis/HysteresisOps.h,
 // HysteresisProcessing.h and HysteresisProcessing.cpp), copyright (C) Jatin Chowdhury,
 // GPL-3.0, on 2026-11-30 (GPL-3.0 section 5a). Changes:

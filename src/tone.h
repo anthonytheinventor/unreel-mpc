@@ -1,7 +1,7 @@
 // tone.h: the tone stages before and after the tape (first-order shelves, the second the inverse of
 // the first).
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Hysteresis/ToneControl.cpp), copyright (C)
 // Jatin Chowdhury, GPL-3.0, with chowdsp_utils' ShelfFilter, calcFirstOrderShelf and the first-order
 // bilinear transform (GPL-3.0), on 2026-11-30 (GPL-3.0 section 5a). Changes: two lanes with one set of

@@ -1,4 +1,4 @@
-"""Compare Coercivity's renders with upstream's reference renders, case by case.
+"""Compare UNREEL's renders with upstream's reference renders, case by case.
 
 Usage (Windows python with numpy; render_port and the reference harness built in WSL):
     python compare_stage.py <render_port in WSL> <signals dir> <renders dir> <case prefix> [...]
@@ -87,7 +87,7 @@ for c in manifest["cases"]:
         if not args.harness:
             continue
         hv = ["wsl", "-e", args.harness, "--render", f"--in={wsl_path(sig_dir / (c['signals'][0] + '.f32'))}",
-              "--out=/tmp/coercivity_values.f32", "--block=64", "--print-values", f"--program={c['base']['program']}"]
+              "--out=/tmp/unreel_values.f32", "--block=64", "--print-values", f"--program={c['base']['program']}"]
         held = dict(l.split("=", 1) for l in subprocess.run(hv, check=True, env=env, capture_output=True,
                                                              text=True).stdout.split() if "=" in l)
         if float(held.get("mode", 0)) in (3.0, 5.0):   # NR8 (played as NR4 by the port) and V1
@@ -98,7 +98,7 @@ for c in manifest["cases"]:
         # the values upstream's processor actually holds for these settings (skewed knobs can land a
         # float step away from the typed value), passed to the port as they are
         hv = ["wsl", "-e", args.harness, "--render", f"--in={wsl_path(sig_dir / (c['signals'][0] + '.f32'))}",
-              "--out=/tmp/coercivity_values.f32", "--block=64", "--print-values", f"--set={sets}"]
+              "--out=/tmp/unreel_values.f32", "--block=64", "--print-values", f"--set={sets}"]
         if c["base"].get("defaults"):
             hv.append("--defaults")
         held = dict(l.split("=", 1) for l in subprocess.run(hv, check=True, env=env, capture_output=True,

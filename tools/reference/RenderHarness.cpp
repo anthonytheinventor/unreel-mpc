@@ -1,5 +1,5 @@
 // RenderHarness: renders audio through upstream's ChowtapeModelAudioProcessor (AnalogTapeModel 2.11.4,
-// commit 604372e) to make the reference files Coercivity is tested against. GPL-3.0, like upstream.
+// commit 604372e) to make the reference files UNREEL is tested against. GPL-3.0, like upstream.
 //
 // It is built inside the upstream source tree (see build_reference.sh), never shipped.
 //

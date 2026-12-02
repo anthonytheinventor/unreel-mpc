@@ -1,6 +1,6 @@
 // dc_blocker.h: 4th-order Butterworth high-pass (two biquads), two lanes.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Hysteresis/DCBlocker.h), copyright (C)
 // Jatin Chowdhury, GPL-3.0, with chowdsp_utils' IIRFilter (transposed direct form II) and
 // QValCalcs::butterworth_Qs (GPL-3.0) and JUCE 6's FastMathApproximations::tan (GPL-3.0), on

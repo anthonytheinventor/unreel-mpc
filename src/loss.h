@@ -1,6 +1,6 @@
 // loss.h: playback losses (spacing, thickness and gap as a 64-tap FIR), the head bump, and azimuth.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Loss_Effects/LossFilter.cpp and
 // AzimuthProc.cpp), copyright (C) Jatin Chowdhury, GPL-3.0, with chowdsp_utils' FIRFilter (GPL-3.0)
 // and JUCE 6's IIR peak filter, Lagrange3rd delay line and SmoothedValue (GPL-3.0), on 2026-11-30

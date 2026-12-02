@@ -1,4 +1,4 @@
-// Coercivity - an MPC tape effect by anthonytheinventor
+// UNREEL - an MPC tape effect by anthonytheinventor
 //
 // A port of Chowdhury DSP's CHOW Tape Model (AnalogTapeModel, GPL-3.0,
 // https://github.com/jatinchowdhury18/AnalogTapeModel, release 2.11.4,
@@ -79,10 +79,10 @@ enum ParamIndex
 
 } // namespace
 
-class Coercivity : public mpc::Plugin
+class Unreel : public mpc::Plugin
 {
 public:
-    Coercivity() : mpc::Plugin(makeInfo())
+    Unreel() : mpc::Plugin(makeInfo())
     {
         using mpc::boolParam;
         using mpc::choiceParam;
@@ -150,21 +150,21 @@ public:
                              {"Free", "Tape", "1 Bar T", "1 Bar", "2 Bars T", "2 Bars", "4 Bars T", "4 Bars", "8 Bars T", "8 Bars"}, 0));
         // Upstream's presets as programs (tools/presets: converter, rules and the review table).
         // Program 0 is upstream's Default preset, which upstream loads into every new instance; so
-        // does Coercivity. "Init" (the declared defaults) is last.
+        // does UNREEL. "Init" (the declared defaults) is last.
 #include "programs.inc"
         setProgram(0);
         stateLoadPending_.store(false);   // nothing has run yet, so the program needs no reset
 
-        // Upstream seeds every random generator from the clock; so does Coercivity, per instance.
+        // Upstream seeds every random generator from the clock; so does UNREEL, per instance.
         const auto t = (int64_t)std::chrono::steady_clock::now().time_since_epoch().count();
         seedRandoms(t ^ (int64_t)(intptr_t)this);
-        // Tests (bit checks, counts) set COERCIVITY_SEED so every run repeats itself
-        if (const char* s = std::getenv("COERCIVITY_SEED")) seedRandoms(std::atoll(s));
+        // Tests (bit checks, counts) set UNREEL_SEED so every run repeats itself
+        if (const char* s = std::getenv("UNREEL_SEED")) seedRandoms(std::atoll(s));
         for (float& v : knobNorm_) v = std::numeric_limits<float>::quiet_NaN();
         startNotifier();
     }
 
-    ~Coercivity() override { stopNotifier(); }
+    ~Unreel() override { stopNotifier(); }
 
     // The random generators, numbered as upstream creates its juce::Random objects (see
     // tools/reference/README.md): with seedRandoms(S) before the first prepare, each gets S * 1000 + n,
@@ -312,7 +312,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo info;
-        info.name           = "Coercivity";
+        info.name           = "UNREEL";
         info.vendor         = "anthonytheinventor";   // must match plugin.json "manufacturer"
         info.uniqueId       = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
         info.version        = 1000;
@@ -355,7 +355,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
                + (compOn ? kCompLatency : 0.0f);
     }
 
-    // Upstream reports a latency that changes with the switches, every block. Coercivity reports the
+    // Upstream reports a latency that changes with the switches, every block. UNREEL reports the
     // latency with every stage on, and pads the processed signal by whole samples when stages are
     // off so the total stays there: switching stages never moves the sound in time. Only the
     // oversampling changes it (41 samples at 44.1 kHz with Min Phase, 86 with Linear Phase), and the
@@ -538,8 +538,8 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
 
     void startNotifier()
     {
-        try { notifier_ = std::thread(&Coercivity::notifierMain, this); }
-        catch (...) { mpc::log("Coercivity: could not start the meter thread; the reels and meters stand still"); }
+        try { notifier_ = std::thread(&Unreel::notifierMain, this); }
+        catch (...) { mpc::log("UNREEL: could not start the meter thread; the reels and meters stand still"); }
     }
 
     void stopNotifier()
@@ -595,7 +595,7 @@ protected:
     // Upstream's menus set the Rate knob once: to the tape's motor ("Tape": the capstan's turn at
     // the Speed knob's ips; wow at the square root of that frequency, as upstream) or to a note
     // length at the host's tempo. Upstream's note lengths are a quarter of their names (its "quarter
-    // note" lasts a sixteenth, its "one bar" one beat); Coercivity uses the named lengths, with the
+    // note" lasts a sixteenth, its "one bar" one beat); UNREEL uses the named lengths, with the
     // bar from the time signature, and adds triplets (T: two thirds of the length; a bar triplet is
     // two thirds of the bars). Here the menu also keeps the knob there: the helper thread sets
     // Rate again when the tempo or Speed changes, and the menu goes back to Free once Rate is
@@ -721,9 +721,9 @@ protected:
 
 // The framework's dispatcher and setParameter, with two additions for the meter thread: it falls
 // quiet when the host suspends the plugin, and it hears when the host writes a parameter.
-static VstIntPtr coercivityDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntPtr value, void* ptr, float opt)
+static VstIntPtr unreelDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntPtr value, void* ptr, float opt)
 {
-    Coercivity* p = static_cast<Coercivity*>(static_cast<mpc::Plugin*>(e->object));
+    Unreel* p = static_cast<Unreel*>(static_cast<mpc::Plugin*>(e->object));
     if (p != nullptr && opcode == effMainsChanged) {
         if (value != 0) p->resume();
         else p->goQuiet();
@@ -733,9 +733,9 @@ static VstIntPtr coercivityDispatcher(AEffect* e, VstInt32 opcode, VstInt32 inde
     return mpc::detail::dispatcher(e, opcode, index, value, ptr, opt);
 }
 
-static void coercivitySetParameter(AEffect* e, VstInt32 index, float value)
+static void unreelSetParameter(AEffect* e, VstInt32 index, float value)
 {
-    Coercivity* p = static_cast<Coercivity*>(static_cast<mpc::Plugin*>(e->object));
+    Unreel* p = static_cast<Unreel*>(static_cast<mpc::Plugin*>(e->object));
     if (p != nullptr) p->hostWrote();
     mpc::detail::setParameter(e, index, value);
 }
@@ -744,10 +744,10 @@ static void coercivitySetParameter(AEffect* e, VstInt32 index, float value)
 extern "C" MPC_EXPORT AEffect* VSTPluginMain(audioMasterCallback host)
 {
     if (host != nullptr && host(nullptr, audioMasterVersion, 0, 0, nullptr, 0.0f) == 0) return nullptr;   // VST1-only host
-    AEffect* e = mpc::detail::createEffect(new Coercivity(), host);
+    AEffect* e = mpc::detail::createEffect(new Unreel(), host);
     if (e != nullptr) {
-        e->dispatcher = &coercivityDispatcher;
-        e->setParameter = &coercivitySetParameter;
+        e->dispatcher = &unreelDispatcher;
+        e->setParameter = &unreelSetParameter;
     }
     return e;
 }

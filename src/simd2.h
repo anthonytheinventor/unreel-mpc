@@ -1,6 +1,6 @@
 // simd2.h: two float lanes, one per channel (left, right), with NEON where it helps.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 #pragma once
 
 #include <cstdint>

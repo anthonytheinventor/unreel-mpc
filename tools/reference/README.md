@@ -1,6 +1,6 @@
 # Reference renders from upstream
 
-Coercivity is tested against renders from upstream's own processor (AnalogTapeModel 2.11.4, commit
+UNREEL is tested against renders from upstream's own processor (AnalogTapeModel 2.11.4, commit
 604372e). These tools build that processor with a small render harness and render a fixed set of
 cases. Nothing here ships in the plugin.
 
@@ -60,5 +60,5 @@ and its first re-cook comes. A second `prepareToPlay` (many hosts call it twice)
 
 The reference set therefore calls `prepareToPlay` twice (`--prepare-twice`; the harness's second
 prepare also consumes Degrade's random draws a second time, which the port's seeded test must
-match). `firstprepare_prog34` keeps one prepare to document the bug. Coercivity computes the
+match). `firstprepare_prog34` keeps one prepare to document the bug. UNREEL computes the
 detector's time constants correctly from the start.

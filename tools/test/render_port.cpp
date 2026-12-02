@@ -1,7 +1,7 @@
-// render_port: renders a raw stereo float32 file through Coercivity's own code (no MPC, no VST host),
+// render_port: renders a raw stereo float32 file through UNREEL's own code (no MPC, no VST host),
 // for comparing with the upstream reference renders in tools/reference. Desktop test tool only.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 //
 // Build (Linux or WSL, from the plugin folder):
 //   g++ -std=c++17 -O2 -I ../../framework -I src tools/test/render_port.cpp -o render_port
@@ -12,12 +12,12 @@
 //   process() call. --seed=S seeds the random generators as the reference renders do (S * 1000 + n).
 //   The SDK's first resume prepares twice (prepare, then reset), as upstream's references do.
 //   --resets prints how many times the tape solver reset itself.
-//   --align removes the padding Coercivity adds to keep its latency constant, so the output lines
+//   --align removes the padding UNREEL adds to keep its latency constant, so the output lines
 //   up with upstream's render (whose latency follows the switches).
 //   --upstream-startup imitates the 50 ms gain ramps upstream's mid/side stage applies at the start
 //   (see below), for stages the port tests before the chain has that stage itself.
 
-#include "../../src/Coercivity.cpp"
+#include "../../src/Unreel.cpp"
 
 #include <algorithm>
 #include <cmath>
@@ -55,7 +55,7 @@ void setExact(P& p, int index, float plain)
     }
 }
 
-struct PortRenderer : Coercivity {
+struct PortRenderer : Unreel {
     int tapeResets() const { return tape_.hyst.resets; }
     int pad() const { return pad_; }
 };
@@ -137,7 +137,7 @@ int main(int argc, char** argv)
         p.internalProcess(io, io, n);
     }
     for (size_t i = 0; i < ramp.size() && i < frames; ++i) { l[i] *= ramp[i]; r[i] *= ramp[i]; }
-    // --align: take out the whole samples Coercivity adds so its reported latency stays constant
+    // --align: take out the whole samples UNREEL adds so its reported latency stays constant
     // (upstream's latency changes with the switches), so the result lines up with upstream's render
     const size_t shift = align ? (size_t)std::max(p.pad(), 0) : 0;
     for (size_t i = 0; i < frames; ++i) {

@@ -1,7 +1,7 @@
 // mid_side.h: optional mid/side processing and the stereo balance, with the inverse balance at the
 // output when Stereo Makeup is on.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/MidSide/MidSideProcessor.cpp), copyright
 // (C) Jatin Chowdhury, GPL-3.0, with juce::dsp::Gain (JUCE 6, GPL-3.0), on 2026-11-30 (GPL-3.0
 // section 5a). Changes: the two channels as two lanes; per control block. As upstream, the balance

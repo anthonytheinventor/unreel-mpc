@@ -1,7 +1,7 @@
 // fast_math.h: log2 and exp2 for two float lanes, accurate to a few parts in ten million, without
 // library calls (the 32-bit MPCs spend about 100 instructions on each logf, log10f or powf).
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 #pragma once
 
 #include "simd2.h"

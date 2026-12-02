@@ -1,7 +1,7 @@
 // wow_flutter.h: wow (a slow cosine plus an Ornstein-Uhlenbeck drift) and flutter (three cosines)
 // moving a delay line, then a 15 Hz DC blocker.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Modified from AnalogTapeModel (Plugin/Source/Processors/Timing_Effects/WowFlutterProcessor.cpp,
 // WowProcess.*, FlutterProcess.*, OHProcess.h), copyright (C) Jatin Chowdhury, GPL-3.0; the
 // Ornstein-Uhlenbeck process there is from ZetaCarinaeModules (Michael Hampton, GPL-3.0); with

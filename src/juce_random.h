@@ -1,6 +1,6 @@
 // juce_random.h: JUCE's 48-bit linear congruential random generator.
 //
-// Part of Coercivity. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
+// Part of UNREEL. Copyright (C) 2026 anthonytheinventor. GPL-3.0-or-later (see LICENSE).
 // Transcribed from JUCE 6 (juce_core/maths/juce_Random.cpp, at the commit AnalogTapeModel 2.11.4
 // pins), copyright (C) Raw Material Software Limited, used under the ISC license:
 //   Permission to use, copy, modify, and/or distribute this software for any purpose with or without

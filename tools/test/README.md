@@ -1,6 +1,6 @@
 # Tests against upstream
 
-These tools render audio through Coercivity's own code on a desktop and compare it with the reference
+These tools render audio through UNREEL's own code on a desktop and compare it with the reference
 renders made by `tools/reference` from upstream's processor. Nothing here ships in the plugin.
 
 | File | What it does |
@@ -44,7 +44,7 @@ for each case and compares the port with it.
   of upstream's floor (that floor ranges from -82 to -42 dB, depending on how chaotic the program's
   tape and random stages are). The 13 programs in NR8, STN or V1 are skipped.
 - The first 0.1 s is left out of the pass figure: the start-up ramps (Dry/Wet in the first block,
-  the 50 ms balance ramps) happen 41 samples earlier relative to the signal in Coercivity, which pads
+  the 50 ms balance ramps) happen 41 samples earlier relative to the signal in UNREEL, which pads
   its output to a constant 41 samples of latency.
 - The worn loss case's floor is -81 dB: the 76 Hz head-bump filter, in float, amplifies its own
   rounding, in upstream as in the port.
@@ -61,5 +61,5 @@ and 4); skewed knobs set through JUCE can hold a value one float step from the t
   -135 dB. The arm32 NEON build under qemu gives the same figures.
 - The output is bit-identical with process() blocks of 32, 37, 64, 100 and 512 frames.
 - Runaway at hot input (drums at +13 dBFS peaks, RK2, Bias 100 %): upstream stays near +40 dBFS for
-  the rest of the render; Coercivity resets the solver 30 times, with spikes up to +24 dBFS, and
+  the rest of the render; UNREEL resets the solver 30 times, with spikes up to +24 dBFS, and
   recovers each time. In the hot `hyst_` cases no reset fires.
