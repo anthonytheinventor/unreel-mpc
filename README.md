@@ -126,6 +126,8 @@ Presets made for upstream's NR8 solver play with NR4. The two presets made for u
 3. Restart the MPC, then load UNREEL into an insert effect slot. It is listed under **External
    Plugins**.
 
+The [user manual](manual/UNREEL-Manual.pdf) covers every page, control and program.
+
 <details>
 <summary><b>Under the hood</b></summary>
 <br>
