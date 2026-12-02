@@ -253,3 +253,7 @@ try: Linear Phase when you blend the tape with Dry/Wet, so the top octave stays 
 what: How many times the sample rate the tape stage runs at, on the RATE switch: **2x** (lever down) or **4x** (lever up). At 4x the tape's harmonics get twice the room before they fold back as aliasing, so a hard-driven tape sounds cleaner in the top octave.
 listen: Bright, loud sound with Drive high or Bias low: at 4x the faint, inharmonic grit above the music thins out.
 note: 4x roughly doubles the tape stage's cost, and adds latency: one sample with Min Phase, 11 with Linear Phase. Programs leave this switch alone.
+
+## Meter Cal
+what: Which level reads 0 VU on the two meters, on the METER CAL switch: a sine wave at **-12 dBFS** (lever up, the starting position), **-14 dBFS** (center) or **-18 dBFS** (lever down). At -18 dBFS the needles reach 0 VU at a level many studios use for a mix's average, so they swing higher on the same sound.
+note: It moves the needles only; the sound stays the same. Programs leave this switch alone.

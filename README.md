@@ -85,7 +85,7 @@ of four Q-Links.
 | **MOTION** | **Flutter** Depth · Rate &nbsp;·&nbsp; **Wow** Depth · Rate · Variance · Drift &nbsp;·&nbsp; **Chew** Depth · Frequency · Variance &nbsp;·&nbsp; **Sync** Flutter · Wow |
 | **LOSS** | **Head Loss** Speed · Gap · Azimuth &nbsp;·&nbsp; **Tape Contact** Spacing · Thickness &nbsp;·&nbsp; **Degrade** Depth · Amount · Variance · Envelope · 0.1x |
 | **CONSOLE** | **Input Filters** Low Cut · High Cut · Makeup &nbsp;·&nbsp; **Tone** Bass · Treble · Transition &nbsp;·&nbsp; **Compressor** Amount · Attack · Release &nbsp;·&nbsp; **Stereo** Mid/Side · Balance · Makeup |
-| **BACK** | **Oversampling** Filter (Min Phase / Linear Phase) · Rate (2x / 4x), two toggle switches on Q-Links 5 and 6, beside the rating plate and the machine's connectors |
+| **BACK** | **Oversampling** Filter (Min Phase / Linear Phase) · Rate (2x / 4x) &nbsp;·&nbsp; **Meter Cal** 0 VU at -12, -14 or -18 dBFS: three toggle switches on Q-Links 5 to 7, beside the credits plate and the machine's connectors |
 
 A stage that is switched off dims its knobs. The playback head on the LOSS page leans with Azimuth.
 

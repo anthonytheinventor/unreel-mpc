@@ -109,7 +109,7 @@ epigraph: A tape machine seen from the front: the deck on top, the console below
 
 [[pages]]
 
-The first four pages show the front of the machine, in two parts: a brushed silver **deck plate** on top with the mechanics, and a graphite **console panel** below with the controls, in four blocks. DECK shows the whole machine and the controls you use most. MOTION, LOSS and CONSOLE zoom the deck plate onto the part of the machine their controls belong to: the capstan and pinch roller, the heads, the meters. The fifth page, **BACK**, turns the machine around: its rear panel, with the two oversampling switches.
+The first four pages show the front of the machine, in two parts: a brushed silver **deck plate** on top with the mechanics, and a graphite **console panel** below with the controls, in four blocks. DECK shows the whole machine and the controls you use most. MOTION, LOSS and CONSOLE zoom the deck plate onto the part of the machine their controls belong to: the capstan and pinch roller, the heads, the meters. The fifth page, **BACK**, turns the machine around: its rear panel, with the two oversampling switches and the meters' calibration switch.
 
 ## The machine moves with the sound
 
@@ -122,7 +122,7 @@ keys | **Stage keys.** A lit lamp means the stage runs.
 flow | **Signal path.** The order of the stages, engraved under the keys.
 :::
 
-The meters read like VU meters: a sine wave at −12 dBFS sits at 0 VU, and the needles settle over about a tenth of a second. Three read-only parameters move the reels and needles: {{display_only}}. They are not settings, and you cannot automate them.
+The meters read like VU meters: a sine wave at −12 dBFS sits at 0 VU, and the needles settle over about a tenth of a second. The **METER CAL** switch on the BACK page moves 0 VU to −14 or −18 dBFS. Three read-only parameters move the reels and needles: {{display_only}}. They are not settings, and you cannot automate them.
 
 ## Knobs and keys
 
@@ -142,7 +142,7 @@ The DECK page repeats the most played knobs and the stage keys from the other pa
 
 ## The Q-Links
 
-Each block of four places is one Q-Link group. **Touch a control and the Q-Link knobs follow its block**, left to right. A Q-Link on a key or a toggle switches it; the Q-Link on MODE steps through the four solvers. A blank plate has no Q-Link. On BACK the two switches are the only controls, and they share one group.
+Each block of four places is one Q-Link group. **Touch a control and the Q-Link knobs follow its block**, left to right. A Q-Link on a key or a toggle switches it; the Q-Link on MODE steps through the four solvers. A blank plate has no Q-Link. On BACK the three switches are the only controls, and they share one group: FILTER, RATE and METER CAL on Q-Links 5, 6 and 7.
 
 [[qlink-map DECK]]
 
@@ -218,11 +218,11 @@ epigraph: The meters, and the studio around the machine.
 [[controls CONSOLE]]
 
 ::: page BACK
-toc: The oversampling switches on the rear panel
-epigraph: Turn the machine around. Two switches set how finely UNREEL works out the tape.
+toc: The oversampling and meter switches on the rear panel
+epigraph: Turn the machine around. Two switches set how finely UNREEL works out the tape; a third sets the meters.
 :::
 
-The BACK page shows the machine from behind: cooling slots, the rating plate, the line connectors, the power inlet. All of that is picture. The controls are the two toggle switches in the **OVERSAMPLING** box, at the lower left. Both set how the tape stage runs: **FILTER** its filter type, **RATE** how many times the sample rate. The chapter on oversampling explains both, with the latency and the cost of each setting.
+The BACK page shows the machine from behind: cooling slots, the credits plate, the line connectors, the power inlet. All of that is picture. The controls are the three toggle switches at the lower left. The two in the **OVERSAMPLING** box set how the tape stage runs: **FILTER** its filter type, **RATE** how many times the sample rate; the chapter on oversampling explains both, with the latency and the cost of each setting. The one in the **METER CAL** box sets which level reads 0 VU on the meters, and changes nothing in the sound.
 
 [[controls BACK]]
 
@@ -293,14 +293,14 @@ Linear Phase keeps the top octave in time with the dry sound, which helps when y
 
 ## The latency the MPC sees
 
-UNREEL reports one latency and keeps it, whatever stages run. Only the two switches change it. At 44.1 kHz:
+UNREEL reports one latency and keeps it, whatever stages run. Only the two oversampling switches change it. At 44.1 kHz:
 
 | RATE | FILTER: MIN PHASE | FILTER: LINEAR PHASE |
 |---|---|---|
 | **2X** | {{latency_min}} samples ({{latency_min_ms}} ms) | {{latency_linear}} samples ({{latency_linear_ms}} ms) |
 | **4X** | {{latency_min4}} samples ({{latency_min4_ms}} ms) | {{latency_linear4}} samples ({{latency_linear4_ms}} ms) |
 
-When a stage is off, UNREEL pads the sound so the total stays the same; switching a stage never moves the sound in time. The MPC uses the figure to keep the track in time with the others. After you flip either switch, UNREEL tells the MPC the new figure about half a second after the switch settles, once no knob is being turned. Programs leave both switches as they are.
+When a stage is off, UNREEL pads the sound so the total stays the same; switching a stage never moves the sound in time. The MPC uses the figure to keep the track in time with the others. After you flip either oversampling switch, UNREEL tells the MPC the new figure about half a second after the switch settles, once no knob is being turned. Programs leave the BACK page's switches as they are.
 
 ## What it costs
 

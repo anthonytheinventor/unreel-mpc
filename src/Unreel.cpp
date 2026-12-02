@@ -73,7 +73,7 @@ enum ParamIndex
     kChewOn, kChewDepth, kChewFreq, kChewVar,
     kMidSide, kBalance, kStereoMakeup,
     kVisReel, kVisLevelIn, kVisLevelOut,
-    kOsMode, kFlutterSync, kWowSync, kOsFactor,
+    kOsMode, kFlutterSync, kWowSync, kOsFactor, kMeterCal,
     kNumParams
 };
 
@@ -151,6 +151,9 @@ public:
         // Upstream's oversampling factor (os_factor) around the tape stage: 2x (upstream's default)
         // or 4x. Programs leave it alone, as upstream's presets do.
         addParam(choiceParam("os_factor", "OS Factor", {"2x", "4x"}, 0));
+        // The VU meters' calibration (the BACK page's METER CAL switch): the sine level in dBFS that
+        // reads 0 VU. It moves the needles only, never the sound; programs leave it alone.
+        addParam(choiceParam("meter_cal", "Meter Cal", {"-18 dBFS", "-14 dBFS", "-12 dBFS"}, 2));
         // Upstream's presets as programs (tools/presets: converter, rules and the review table).
         // Program 0 is upstream's Default preset, which upstream loads into every new instance; so
         // does UNREEL. "Init" (the declared defaults) is last.
@@ -536,7 +539,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     // host has the plugin suspended or is closing it, and it never runs inside process().
     static constexpr int kReelFrames = 30;     // one spoke-to-spoke step (120 degrees) of the reels
     static constexpr int kMeterFrames = 47;    // the VU needle from -20 to +3 VU in half steps
-    static constexpr float kZeroVuDbfs = -12.0f;
+    static constexpr float kZeroVuDbfs[3] = {-18.0f, -14.0f, -12.0f};   // Meter Cal's choices
     static constexpr float kStepsPerSecondAt15 = 1.5f;   // spoke steps per second at 15 ips
     static constexpr float kMeterTau = 0.1f;             // seconds, on the mean square
     static constexpr int kLatencySteady = 10;            // looks (0.5 s) a new latency holds before the host is told
@@ -588,11 +591,11 @@ protected:
         visOut_.store(msOut_, std::memory_order_relaxed);
     }
 
-    static int meterFrame(float meanSquare)
+    static int meterFrame(float meanSquare, float zeroVuDbfs)
     {
         // RMS of a sine reads 3 dB under its peak; the meter shows the sine's level, as a VU does
         const float db = 10.0f * std::log10(std::max(meanSquare, 1.0e-12f)) + 3.0103f;
-        const float vu = db - kZeroVuDbfs;
+        const float vu = db - zeroVuDbfs;
         return std::min(std::max((int)std::lround((vu + 20.0f) * 2.0f), 0), kMeterFrames - 1);
     }
 
@@ -652,8 +655,10 @@ protected:
             if (knobMoved_.exchange(false, std::memory_order_relaxed)) knobLooks = 4;
             else if (knobLooks > 0) --knobLooks;
             const int reel = std::min((int)(visReel_.load(std::memory_order_relaxed) * (float)kReelFrames), kReelFrames - 1);
-            const int frames[3] = {reel, meterFrame(visIn_.load(std::memory_order_relaxed)),
-                                   meterFrame(visOut_.load(std::memory_order_relaxed))};
+            const int cal = std::min(std::max((int)std::lround(getNormalised(kMeterCal) * 2.0f), 0), 2);
+            const float zero = kZeroVuDbfs[cal];
+            const int frames[3] = {reel, meterFrame(visIn_.load(std::memory_order_relaxed), zero),
+                                   meterFrame(visOut_.load(std::memory_order_relaxed), zero)};
             const int counts[3] = {kReelFrames, kMeterFrames, kMeterFrames};
             for (int k = 0; k < 3; ++k) {
                 const float norm = (float)frames[k] / (float)(counts[k] - 1);

@@ -338,10 +338,10 @@ def load():
         die("tools/make_skin.py: cannot find the DECK page's key-row titles (header(..., \"MODE\") etc.)")
     DECK_LOWER_TITLES = {2: "%s / %s" % (titles[0], titles[1]), 3: titles[2]}
     global BACK_TITLE
-    m = re.search(r'silk\(dl, [^\n]*?"([A-Z][A-Z ]*)", 15', read(os.path.join(HERE, "make_skin.py")))
+    m = re.findall(r'silk\(dl, [^\n]*?"([A-Z][A-Z ]*)", 15', read(os.path.join(HERE, "make_skin.py")))
     if not m:
-        die("tools/make_skin.py: cannot find the BACK page's box title (silk(dl, ..., \"OVERSAMPLING\", 15 ...))")
-    BACK_TITLE = m.group(1)
+        die("tools/make_skin.py: cannot find the BACK page's box titles (silk(dl, ..., \"OVERSAMPLING\", 15 ...))")
+    BACK_TITLE = " / ".join(m)
     # A control can appear on two pages (DECK repeats the main knobs and the stage keys of the other
     # pages). Its entry (its "home") is on the page where its stage lives: the last page it is on.
     d.pages, where, appear = [], {}, {}
@@ -364,8 +364,8 @@ def load():
                     kind, cap = "selector", "MODE"
                 elif cell["w"] == "key":
                     kind, cap = ("switch" if p["kind"] == "bool" else "key"), cell["cap"]
-                elif cell["w"] == "toggle":
-                    kind, cap = "toggle", cell["cap"]
+                elif cell["w"] in ("toggle", "toggle3"):
+                    kind, cap = cell["w"], cell["cap"]
                 elif cell.get("kind") == "steps":
                     kind, cap = "menu", cell["cap"]
                 else:
@@ -579,7 +579,7 @@ def marker_xy(mk, c):
     if cell["w"] == "mode":
         kx = (cell["keys"][0][0] + cell["keys"][-1][0] + cell["kw"]) / 2.0
         return kx, cell["keys"][0][1] + mk.KEY_H + 13
-    if cell["w"] == "toggle":
+    if cell["w"] in ("toggle", "toggle3"):
         cx, cy = cell["center"]
         return cx + 52, cy - 34
     if cell["w"] == "key" and h < mk.SLOT_H:          # DECK's key row
@@ -705,7 +705,8 @@ ICONS = {
 }
 ICONS["toggle"] = ('<svg class="ico" viewBox="0 0 44 30"><circle cx="22" cy="19" r="8" fill="#c6c8cb" stroke="#5b5f66" stroke-width="1"/>'
                    '<line x1="22" y1="19" x2="22" y2="4" stroke="#8e9296" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="4" r="3" fill="#c6c8cb"/></svg>')
-KIND_WORD = {"toggle": "Toggle switch, two positions", "knob": "Knob", "menu": "Stepped knob", "switch": "Key, on / off", "key": "Key, two choices", "selector": "Four keys, one lit"}
+ICONS["toggle3"] = ICONS["toggle"]
+KIND_WORD = {"toggle": "Toggle switch, two positions", "toggle3": "Toggle switch, three positions", "knob": "Knob", "menu": "Stepped knob", "switch": "Key, on / off", "key": "Key, two choices", "selector": "Four keys, one lit"}
 
 
 class Book:

@@ -107,19 +107,23 @@ RECTS_N = ["70 228 564 178", "646 228 564 178", "70 416 564 178", "646 416 564 1
 # The BACK page: the machine's rear panel, seen from behind. One painted steel panel set back into
 # the cabinet; cooling slots along the top, the credits plate, the line connectors and the remote
 # socket, the mains inlet and fuse; the OVERSAMPLING switches in a silkscreened box at the lower
-# left (one Q-Link group: Q-Links 5 and 6).
+# left, and beside it the METER CAL switch in a box of its own (one Q-Link group: Q-Links 5, 6 and 7).
 BACK_PANEL = (40, 8, 1240, 620)
 BACK_RATING = (84, 118, 616, 294)          # the credits plate
-BACK_OS_BOX = (84, 326, 616, 602)          # the silkscreened OVERSAMPLING box
-BACK_SWITCHES = [(49, 240, 480, "FILTER", "LINEAR PHASE", "MIN PHASE"),
-                 (52, 460, 480, "RATE", "4X", "2X")]   # pid, center x, y, caption, up, down
+BACK_OS_BOX = (84, 326, 430, 602)          # the silkscreened OVERSAMPLING box
+BACK_METER_BOX = (442, 326, 616, 602)      # the silkscreened METER CAL box
+BACK_SWITCHES = [(49, 172, 480, "FILTER", "LINEAR PHASE", "MIN PHASE"),
+                 (52, 342, 480, "RATE", "4X", "2X")]   # pid, center x, y, caption, up, down
+# The three-position METER CAL switch: pid, center x, y, caption, and its labels down, center, up
+# (the film strip's frames 0, 1, 2: the lever down is -18 dBFS, up is -12 dBFS).
+BACK_METER = (53, 529, 480, "0 VU =", ("-18 dBFS", "-14", "-12 dBFS"))
 TOG_IMG = (140, 224)                       # a toggle's picture, as the MPC draws it; the nut's center in its middle
 TOG_SCALE = 1.22                           # modeled on a smaller grid, drawn this much larger
 BACK_CAPTION_UP = 132                      # a switch's caption this far above its center
 BACK_LABEL_OFF = 100                       # its two position labels this far above and below
 BACK_TOUCH = (160, 256, 144)               # a switch's touch box: w, h, and the switch's center from its top
 RECT_BACK = ["0 0 0 0", "0 0 0 0", "%d %d %d %d" % (BACK_OS_BOX[0] - 10, BACK_OS_BOX[1] - 10,
-                                                     BACK_OS_BOX[2] - BACK_OS_BOX[0] + 20, BACK_OS_BOX[3] - BACK_OS_BOX[1] + 20), "0 0 0 0"]
+                                                     BACK_METER_BOX[2] - BACK_OS_BOX[0] + 20, BACK_OS_BOX[3] - BACK_OS_BOX[1] + 20), "0 0 0 0"]
 
 # --------------------------------------------------------------------------------------------
 # Palette
@@ -176,7 +180,7 @@ PARAM_NAMES = {
     35: "Deg Depth", 36: "Deg Amount", 37: "Deg Variance", 38: "Deg Envelope", 39: "Chew",
     40: "Chew Depth", 41: "Chew Freq", 42: "Chew Variance", 43: "Mid/Side", 44: "Balance",
     45: "Stereo Makeup", 46: "Reel", 47: "Level In", 48: "Level Out", 49: "Oversampling",
-    50: "Flutter Sync", 51: "Wow Sync", 52: "OS Factor",
+    50: "Flutter Sync", 51: "Wow Sync", 52: "OS Factor", 53: "Meter Cal",
 }
 STEP_ENDS = {50: ("FREE", "1/1"), 51: ("FREE", "8 BARS")}
 # Choice parameters' entries, for the menu overlay and the Q-Link knob's steps (src/Unreel.cpp)
@@ -184,11 +188,12 @@ CHOICES = {
     19: None,   # MODE_CHOICES, below
     49: ["Min Phase", "Linear Phase"],
     52: ["2x", "4x"],
+    53: ["-18 dBFS", "-14 dBFS", "-12 dBFS"],
     50: ["Free", "Tape", "1/8T", "1/8", "1/4T", "1/4", "1/2T", "1/2", "1/1T", "1/1"],
     51: ["Free", "Tape", "1 Bar T", "1 Bar", "2 Bars T", "2 Bars", "4 Bars T", "4 Bars", "8 Bars T", "8 Bars"],
 }
 P_MODE, P_AZIMUTH, P_REEL, P_LEVEL_IN, P_LEVEL_OUT = 19, 25, 46, 47, 48
-P_OS_MODE, P_OS_FACTOR = 49, 52
+P_OS_MODE, P_OS_FACTOR, P_METER_CAL = 49, 52, 53
 MODE_CHOICES = ["RK2", "RK4", "NR4", "STN"]
 MODE_KEYS_X = [DECK_LEFT_KEYS[0] + MODE_STEP * i for i in range(len(MODE_CHOICES))]
 assert MODE_KEYS_X[-1] + MODE_KEY_W == DECK_LEFT_KEYS[2] + KEY_W, "the Mode keys must fill the span of the first three key places"
@@ -1463,6 +1468,9 @@ def layout(page):
         for i, (pid, cx, cy, cap, up, down_) in enumerate(BACK_SWITCHES):
             out.append({"w": "toggle", "pid": pid, "cap": cap, "box": (cx - BACK_TOUCH[0] // 2, cy - BACK_TOUCH[2]) + BACK_TOUCH[:2],
                         "group": 2, "pos": i, "center": (cx, cy)})
+        pid, cx, cy, cap, _ = BACK_METER
+        out.append({"w": "toggle3", "pid": pid, "cap": cap, "box": (cx - BACK_TOUCH[0] // 2, cy - BACK_TOUCH[2]) + BACK_TOUCH[:2],
+                    "group": 2, "pos": len(BACK_SWITCHES), "center": (cx, cy)})
         return out
     if page["view"] is None:
         for b, (title, cells) in enumerate(DECK_BLOCKS):
@@ -2113,10 +2121,11 @@ def ground_post(img, cx, cy, k=1.3):
     lay(img, rgba(rgb, np.maximum(wa, nut)), cx, cy)
 
 
-def toggle_image(up):
+def toggle_image(pos):
     """A chrome bat-handle toggle switch, seen from behind the machine: the keyed lock washer (its
     tab at nine o'clock, in the panel's key hole), the hex nut, the threaded bushing with its
-    keyway, and the bat coming out of the bushing toward the viewer, thrown up (on) or down (off).
+    keyway, and the bat coming out of the bushing toward the viewer, thrown up (pos 1), down (-1)
+    or, on the three-position switch, standing straight out at its center (0).
     The bat is a solid of revolution on an axis tilted from the line of sight, so it widens toward
     its near end and its shadow falls farther from it the higher it stands."""
     k = TOG_SCALE
@@ -2124,7 +2133,7 @@ def toggle_image(up):
     x, y = grid(w, h)
     x, y = x / k, y / k
     r = np.hypot(x, y)
-    sgn = -1.0 if up else 1.0
+    sgn = -float(pos)
     # the washer, nut and bushing
     dw = np.maximum(27.0 - r, rbox(x + 28.5, y, 4.0, 2.6, 0.8))
     washer = aa(dw * k)
@@ -2156,7 +2165,7 @@ def toggle_image(up):
     shadow(nut, 3.4, 5.0, 3.2, 0.30)
     img.alpha_composite(rgba(rgb, washer))
     # the bat: spheres swept along its axis
-    tilt = math.radians(40.0)
+    tilt = math.radians(40.0) * abs(pos)
     length = 66.0
     zl = np.full(z.shape, -1e9)
     lev = np.zeros_like(z)
@@ -2315,11 +2324,27 @@ def draw_back(with_deco=True):
     layer.putalpha(ImageChops.subtract(layer.getchannel("A"), layer_clear))
     dl = ImageDraw.Draw(layer, "RGBA")
     silk(dl, cxb, oy0, "OVERSAMPLING", 15, tracking=2.0)
+    # the METER CAL box
+    mx0, my0, mx1, my1 = BACK_METER_BOX
+    dl.rounded_rectangle((sc(mx0), sc(my0), sc(mx1), sc(my1)), sc(6), outline=INK_DIM + (255,), width=S)
+    tw = text_w(dl, "METER CAL", ddin(15), 2.0) + 24
+    cxm = (mx0 + mx1) / 2
+    layer_clear = Image.new("L", img.size, 0)
+    ImageDraw.Draw(layer_clear).rectangle((sc(cxm - tw / 2), sc(my0) - 2 * S, sc(cxm + tw / 2), sc(my0) + 2 * S), fill=255)
+    layer.putalpha(ImageChops.subtract(layer.getchannel("A"), layer_clear))
+    dl = ImageDraw.Draw(layer, "RGBA")
+    silk(dl, cxm, my0, "METER CAL", 15.0, tracking=2.0)
     if with_deco:
         for pid, x, y, cap, up, down_ in BACK_SWITCHES:
             silk_title(dl, x - 66, y - BACK_CAPTION_UP, 132, cap, size=12.5, gap=9)
             silk(dl, x, y - BACK_LABEL_OFF, up, 13.5)
             silk(dl, x, y + BACK_LABEL_OFF, down_, 13.5)
+        pid, x, y, cap, (low, mid, high) = BACK_METER
+        silk_title(dl, x - 66, y - BACK_CAPTION_UP, 132, cap, size=12.5, gap=9)
+        silk(dl, x, y - BACK_LABEL_OFF, high, 13.5)
+        silk(dl, x, y + BACK_LABEL_OFF, low, 13.5)
+        dl.line((sc(x + 40), sc(y), sc(x + 46), sc(y)), fill=INK_DIM + (255,), width=S)
+        silk(dl, x + 50, y, mid, 13.5, anchor="lm")
     # the line connectors
     silk_title(dl, 660, 132, 255, "LINE INPUT")
     silk_title(dl, 945, 132, 255, "LINE OUTPUT")
@@ -2430,6 +2455,16 @@ def toggle_def(w, h):
     return G.component_definition(G.control_actions("menu overlay", double_click=False), children, "00000000")
 
 
+def toggle3_def(w, h):
+    """The three-position rear-panel switch: a three-frame film strip the parameter steps through
+    (frame 0 the lever down, 2 up); a double tap lists the choices."""
+    children = [focus_entry(w, h)]
+    bx, by = (w - TOG_IMG[0]) // 2, BACK_TOUCH[2] - TOG_IMG[1] // 2
+    children.append(G.entry("toggle", "Knob", G.knob_filmstrip_data("toggle_3.png", 3),
+                            "%d %d %d %d" % ((bx, by) + TOG_IMG), "No", "Show", "Always"))
+    return G.component_definition(G.control_actions("menu overlay"), children, "00000000")
+
+
 def mode_def(w, h):
     children = [focus_entry(w, h)]
     for i, cap in enumerate(MODE_CHOICES):
@@ -2500,6 +2535,9 @@ def build_tui():
             elif c["w"] == "toggle":
                 dname = "cvToggle"
                 defs.setdefault(dname, toggle_def(w, h))
+            elif c["w"] == "toggle3":
+                dname = "cvToggle3"
+                defs.setdefault(dname, toggle3_def(w, h))
             else:
                 bx = c["key"][0] - KEY_PAD[0] - x
                 dname = "cvKey %dx%d %s" % (w, h, key_slug(c["cap"])) + (" dim %s" % STAGES[sw][0] if sw is not None else "")
@@ -2612,6 +2650,10 @@ def compose(page, images, params, values=None, frames=None):
             cx, cy = c["center"]
             img.alpha_composite(images["toggle_up.png" if on(pid) else "toggle_down.png"],
                                 (cx - TOG_IMG[0] // 2, cy - TOG_IMG[1] // 2))
+        elif c["w"] == "toggle3":
+            cx, cy = c["center"]
+            img.alpha_composite(frame_of(images["toggle_3.png"], int(round(val(pid) * 2)), 3),
+                                (cx - TOG_IMG[0] // 2, cy - TOG_IMG[1] // 2))
         elif c["w"] == "mode":
             cur = int(round(val(pid) * (len(MODE_CHOICES) - 1)))
             for i, (kx, ky) in enumerate(c["keys"]):
@@ -2665,7 +2707,7 @@ def check_pages():
         if len(pids) != len(set(pids)):
             sys.exit("make_skin: page %s shows a parameter twice" % page["name"])
         shown.update(pids)
-    missing = sorted((set(range(46)) | {49, 50, 51, 52}) - shown)
+    missing = sorted((set(range(46)) | {49, 50, 51, 52, 53}) - shown)
     if missing:
         sys.exit("make_skin: parameters not on any page: " + ", ".join(PARAM_NAMES[p] for p in missing))
 
@@ -2689,8 +2731,9 @@ def main():
     images.update(key_pictures())
     images["blank.png"] = blank_plate()
     images["nameplate.png"] = nameplate()
-    images["toggle_up.png"] = toggle_image(True)
-    images["toggle_down.png"] = toggle_image(False)
+    images["toggle_up.png"] = toggle_image(1)
+    images["toggle_down.png"] = toggle_image(-1)
+    images["toggle_3.png"] = stack([images["toggle_down.png"], toggle_image(0), images["toggle_up.png"]])
 
     for page in PAGES:
         if page["view"] == "back":
@@ -2731,6 +2774,8 @@ def main():
         shots.append(("page_%d_%s" % (pi + 1, page["name"].lower()), pi, {}, {}))
     shots.append(("page_1_deck_stages_off", 0, {15: 0.0, 26: 0.0, 7: 0.0}, {}))
     shots.append(("page_5_back_linear_4x", 4, {P_OS_MODE: 1.0, P_OS_FACTOR: 1.0}, {}))
+    shots.append(("page_5_back_meter_cal_18", 4, {P_METER_CAL: 0.0}, {}))
+    shots.append(("page_5_back_meter_cal_14", 4, {P_METER_CAL: 0.5}, {}))
     shots.append(("page_1_deck_mode_stn", 0, {P_MODE: 1.0}, {}))
     moving = {P_REEL: REEL_FRAMES // 3, P_LEVEL_IN: 38, P_LEVEL_OUT: 41}
     shots.append(("page_1_deck_moving", 0, {}, moving))
