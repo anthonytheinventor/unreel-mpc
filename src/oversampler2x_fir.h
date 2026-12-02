@@ -19,27 +19,22 @@
 
 namespace co {
 
-// A filter's taps for Oversampler2xFIR's 4-wide sum: each tap twice (left, right), two taps per F4
+// A filter's taps for HalfBandFIR's 4-wide sum: each tap twice (left, right), two taps per F4. An odd
+// number of taps gets one zero tap at the end, which adds exactly nothing.
 template <int kPairs>
 struct FirTaps {
     float v[2 * kPairs];
-    explicit constexpr FirTaps(const float (&c)[kPairs]) : v{}
+    constexpr FirTaps(const float* c, int n) : v{}
     {
-        for (int j = 0; j < kPairs; ++j) v[2 * j] = v[2 * j + 1] = c[j];
+        for (int j = 0; j < kPairs; ++j) v[2 * j] = v[2 * j + 1] = j < n ? c[j] : 0.0f;
     }
 };
 
-struct Oversampler2xFIR {
+// The 2x design (base rate <-> 2x), and for 4x the first of JUCE's two stages
+struct FirStage1 {
     static constexpr int kUpTaps = 119, kDownTaps = 79;
-    static constexpr int kLatency = 49;   // base-rate samples
-    static constexpr int kUpLen = (kUpTaps + 1) / 2;       // 60: the up filter sees every other sample
-    static constexpr int kUpPairs = kUpLen / 2;            // 30 symmetric pairs
-    static constexpr int kDownLen = (kDownTaps + 1) / 2;   // 40 even-phase samples
-    static constexpr int kDownPairs = kDownLen / 2;        // 20 symmetric pairs
-    static constexpr int kDownOdd = kDownTaps / 4 + 1;     // 20: the odd phase's delay (JUCE stateDown2)
-
     // taps 0, 2, 4, ... up to the middle (the rest mirror them)
-    static constexpr float kUp[kUpPairs] = {
+    static constexpr float kUp[30] = {
         -1.44136447e-05f, 2.56071671e-05f, -4.75897505e-05f, 8.1180362e-05f,
         -0.000130350789f, 0.000199900125f, -0.000295527891f, 0.000423903402f,
         -0.000592734839f, 0.000810843485f, -0.0010882538f, 0.00143631513f,
@@ -49,13 +44,39 @@ struct Oversampler2xFIR {
         -0.0250410065f, 0.0321118683f, -0.0428969041f, 0.0617977567f,
         -0.104973629f, 0.317925066f,
     };
-    static constexpr float kDown[kDownPairs] = {
+    static constexpr float kDown[20] = {
         -0.000103024759f, 0.000185793848f, -0.00034591576f, 0.000588640338f,
         -0.00094019057f, 0.00143147656f, -0.00209866581f, 0.00298417709f,
         -0.00413847249f, 0.00562330987f, -0.00751761533f, 0.00992821995f,
         -0.0130099896f, 0.0170054175f, -0.0223282557f, 0.0297594052f,
         -0.040979065f, 0.0603758991f, -0.104091376f, 0.317587584f,
     };
+};
+
+// 4x only: JUCE's second stage (2x <-> 4x), transition width 0.10 and -80 dB up, 0.12 and -65 dB
+// down (RenderHarness --os-coeffs). 51 taps up, 35 down.
+struct FirStage2 {
+    static constexpr int kUpTaps = 51, kDownTaps = 35;
+    static constexpr float kUp[13] = {
+        9.49577e-05f, -0.00030650696f, 0.00076438935f, -0.0016196423f, 0.0030788968f, -0.005412098f,
+        0.008978303f, -0.014292588f, 0.022204956f, -0.034418363f, 0.05528964f, -0.10087405f, 0.31651208f,
+    };
+    static constexpr float kDown[9] = {
+        0.00042145938f, -0.0014465682f, 0.0036977984f, -0.0079422025f, 0.01531124f, -0.027734831f,
+        0.049672622f, -0.09711287f, 0.31513336f,
+    };
+};
+
+template <typename D>
+struct HalfBandFIR {
+    static constexpr int kUpTaps = D::kUpTaps, kDownTaps = D::kDownTaps;
+    static constexpr int kUpLen = (kUpTaps + 1) / 2;       // the up filter sees every other sample
+    static constexpr int kUpPairs = kUpLen / 2;            // symmetric pairs
+    static constexpr int kDownLen = (kDownTaps + 1) / 2;   // even-phase samples
+    static constexpr int kDownPairs = kDownLen / 2;        // symmetric pairs
+    static constexpr int kDownOdd = kDownTaps / 4 + 1;     // the odd phase's delay (JUCE stateDown2)
+    static constexpr int kUpSum = (kUpPairs + 1) / 2 * 2, kDownSum = (kDownPairs + 1) / 2 * 2;   // even
+    static_assert(sizeof(D::kUp) / sizeof(float) == kUpPairs && sizeof(D::kDown) / sizeof(float) == kDownPairs, "taps");
     static constexpr float kMid = 0.5f;   // the centre tap of both filters
 
     typedef float F4 __attribute__((vector_size(16)));
@@ -106,8 +127,8 @@ struct Oversampler2xFIR {
         inline F2 at(int j) const { return F2{old[2 * (o + j)], old[2 * (o + j) + 1]}; }
     };
 
-    static constexpr FirTaps<kUpPairs> kUpTaps2{kUp};
-    static constexpr FirTaps<kDownPairs> kDownTaps2{kDown};
+    static constexpr FirTaps<kUpSum> kUpTaps2{D::kUp, kUpPairs};
+    static constexpr FirTaps<kDownSum> kDownTaps2{D::kDown, kDownPairs};
 
     Rings<kUpLen> upState;
     Rings<kDownLen> downState;
@@ -141,5 +162,8 @@ struct Oversampler2xFIR {
         return out;
     }
 };
+
+using Oversampler2xFIR = HalfBandFIR<FirStage1>;
+static constexpr int kFirLatency2x = 49;   // base-rate samples: (118 + 78) / 2 oversampled
 
 } // namespace co

@@ -1,6 +1,8 @@
 """Render the reference set through upstream's processor (RenderHarness).
 
 Usage: python3 render_reference.py <RenderHarness> <signals dir> <out dir> [--seed N] [--block N]
+                                  [--only PREFIX ...]
+--only renders just the cases whose names start with a prefix, and adds them to an existing manifest.
 
 Writes <out dir>/<case>__<signal>.f32 (interleaved stereo float32, 44.1 kHz), a latency log per
 render, params.json (the harness's --list), and manifest.json describing every case: program or
@@ -23,6 +25,7 @@ ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--block", type=int, default=64)
 ap.add_argument("--single-prepare", action="store_true",
                 help="one prepareToPlay, as upstream on a fresh instance (shows its Degrade start-up bug)")
+ap.add_argument("--only", nargs="+", default=None, help="render only cases with these name prefixes")
 args = ap.parse_args()
 
 out = pathlib.Path(args.out)
@@ -93,6 +96,23 @@ for mi, mname in enumerate(mode_choices):
 case("chain_lin_half", {"defaults": True},
      ALL_OFF | {"hyst_onoff": 1, "loss_onoff": 1, "comp_onoff": 1, "comp_amt": 6, "os_mode": 1, "drywet": 0.5},
      ["sine1k_m6", "drums_m6"])
+# 4x oversampling (upstream's os_factor 2: its choices are 1x, 2x, 4x, 8x, 16x), Min Phase and
+# Linear Phase, and the chain half wet for the dry delay and the latency.
+for mi, mname in enumerate(mode_choices):
+    if mname in ("RK2", "RK4", "NR4", "STN"):
+        case(f"hyst_{mname}_4x", {"defaults": True}, ALL_OFF | {"hyst_onoff": 1, "mode": mi, "os_factor": 2}, NONLIN)
+        case(f"hyst_{mname}_4x_lin", {"defaults": True},
+             ALL_OFF | {"hyst_onoff": 1, "mode": mi, "os_factor": 2, "os_mode": 1}, NONLIN)
+        case(f"hyst_{mname}_4x_hot", {"defaults": True},
+             ALL_OFF | {"hyst_onoff": 1, "mode": mi, "os_factor": 2, "drive": 0.9, "sat": 0.8, "width": 0.2},
+             ["sine1k_m6", "drums_m6"])
+case("chain_4x_half", {"defaults": True},
+     ALL_OFF | {"hyst_onoff": 1, "loss_onoff": 1, "comp_onoff": 1, "comp_amt": 6, "os_factor": 2, "drywet": 0.5},
+     ["sine1k_m6", "drums_m6"])
+case("chain_4x_lin_half", {"defaults": True},
+     ALL_OFF | {"hyst_onoff": 1, "loss_onoff": 1, "comp_onoff": 1, "comp_amt": 6, "os_factor": 2, "os_mode": 1,
+                "drywet": 0.5},
+     ["sine1k_m6", "drums_m6"])
 case("loss", {"defaults": True}, ALL_OFF | {"loss_onoff": 1}, LINEAR)
 case("loss_worn", {"defaults": True},
      ALL_OFF | {"loss_onoff": 1, "speed": 7.5, "spacing": 5, "thick": 10, "gap": 5, "azimuth": 30}, LINEAR)
@@ -133,6 +153,8 @@ def run(job):
     return stem, r.returncode, (r.stdout + r.stderr).strip().splitlines()[-1:]
 
 
+if args.only:
+    cases = [c for c in cases if any(c[0].startswith(p) for p in args.only)]
 jobs = [(n, b, s, g) for n, b, s, sigs in cases for g in sigs]
 failed = 0
 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
@@ -150,6 +172,10 @@ manifest = {
     "format": "interleaved stereo float32",
     "cases": [{"name": n, "base": b, "settings": s, "signals": g} for n, b, s, g in cases],
 }
+if args.only and (out / "manifest.json").exists():
+    old = json.loads((out / "manifest.json").read_text())
+    names = {c["name"] for c in manifest["cases"]}
+    manifest["cases"] = [c for c in old["cases"] if c["name"] not in names] + manifest["cases"]
 (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
 print(f"{len(jobs) - failed} of {len(jobs)} renders written to {out}")
 raise SystemExit(1 if failed else 0)

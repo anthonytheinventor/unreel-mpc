@@ -73,7 +73,7 @@ enum ParamIndex
     kChewOn, kChewDepth, kChewFreq, kChewVar,
     kMidSide, kBalance, kStereoMakeup,
     kVisReel, kVisLevelIn, kVisLevelOut,
-    kOsMode, kFlutterSync, kWowSync,
+    kOsMode, kFlutterSync, kWowSync, kOsFactor,
     kNumParams
 };
 
@@ -148,6 +148,9 @@ public:
                              {"Free", "Tape", "1/8T", "1/8", "1/4T", "1/4", "1/2T", "1/2", "1/1T", "1/1"}, 0));
         addParam(choiceParam("wow_sync", "Wow Sync",
                              {"Free", "Tape", "1 Bar T", "1 Bar", "2 Bars T", "2 Bars", "4 Bars T", "4 Bars", "8 Bars T", "8 Bars"}, 0));
+        // Upstream's oversampling factor (os_factor) around the tape stage: 2x (upstream's default)
+        // or 4x. Programs leave it alone, as upstream's presets do.
+        addParam(choiceParam("os_factor", "OS Factor", {"2x", "4x"}, 0));
         // Upstream's presets as programs (tools/presets: converter, rules and the review table).
         // Program 0 is upstream's Default preset, which upstream loads into every new instance; so
         // does UNREEL. "Init" (the declared defaults) is last.
@@ -187,7 +190,7 @@ public:
         // The latency for the oversampling as it stands, written where the host reads it as it
         // starts the plugin (this is the host's own call), so the helper thread only has a later
         // change to tell it
-        const int latency = constantLatency(sampleRate, on(kOsMode));
+        const int latency = constantLatency(sampleRate, on(kOsMode), on(kOsFactor));
         if (effect_ != nullptr) effect_->initialDelay = latency;
         latencyTold_.store(latency, std::memory_order_relaxed);
     }
@@ -201,7 +204,7 @@ public:
         midSide_.prepare(sr, on(kMidSide));
         tone_.prepare(sr);
         comp_.prepare(sr, on(kCompOn));
-        tape_.prepare(sr, on(kHystOn), on(kOsMode));
+        tape_.prepare(sr, on(kHystOn), on(kOsMode), on(kOsFactor));
         degrade_.setKnobs(on(kDegPoint1x), get(kDegDepth), get(kDegAmt), get(kDegVar), get(kDegEnv));
         degrade_.prepare(sr, on(kDegOn));
         chew_.prepare(sr, on(kChewOn), get(kChewDepth), get(kChewFreq), get(kChewVar));
@@ -215,7 +218,7 @@ public:
         // 0 to 1 value as if it were percent), so a fresh instance starts almost dry and reaches the
         // knob over the first block
         dryWet_ = lastDryWet_ = get(kDryWet) / 100.0f;
-        latency_ = constantLatency(sr, on(kOsMode));
+        latency_ = constantLatency(sr, on(kOsMode), on(kOsFactor));
         ctrlPos_ = 0;
         // The framework calls reset() after a program or a saved state is loaded: have the screen
         // drawn again once the next block has run, so the knobs show the new values.
@@ -320,7 +323,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         info.numInputs      = 2;
         info.numOutputs     = 2;
         info.tailSamples    = 4410;
-        info.latencySamples = constantLatency(44100.0, false);
+        info.latencySamples = constantLatency(44100.0, false, false);
         return info;
     }
 
@@ -343,26 +346,28 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     // The stages' latencies as upstream reports them (LossFilter, HysteresisProcessor and
     // CompressionProcessor::getLatencySamples), summed in upstream's order.
     static float lossLatency(double sr) { return (float)(int)(64.0f * ((float)sr / 44100.0f)) / 2.0f; }
-    // The tape stage: its 2x filters (Min Phase or Linear Phase) + upstream's allowance
-    static float hystLatency(bool linear)
+    // The tape stage: its 2x or 4x filters (Min Phase or Linear Phase; JUCE's getLatencyInSamples,
+    // printed by RenderHarness --os-coeffs) + upstream's allowance
+    static float hystLatency(bool linear, bool quad)
     {
-        return linear ? (float)co::Oversampler2xFIR::kLatency + 1.4f : (float)3.137320896310392 + 1.4f;
+        if (quad) return linear ? 59.5f + 1.4f : (float)4.4326723954664624 + 1.4f;
+        return linear ? (float)co::kFirLatency2x + 1.4f : (float)3.137320896310392 + 1.4f;
     }
     static constexpr float kCompLatency = 4.0f;                                // 2x filters + Thiran delay
-    float upstreamLatency(bool lossOn, bool hystOn, bool compOn, bool linear) const
+    float upstreamLatency(bool lossOn, bool hystOn, bool compOn, bool linear, bool quad) const
     {
-        return (lossOn && kLossReady ? lossLatency(sampleRate_) : 0.0f) + (hystOn ? hystLatency(linear) : 0.0f)
+        return (lossOn && kLossReady ? lossLatency(sampleRate_) : 0.0f) + (hystOn ? hystLatency(linear, quad) : 0.0f)
                + (compOn ? kCompLatency : 0.0f);
     }
 
     // Upstream reports a latency that changes with the switches, every block. UNREEL reports the
     // latency with every stage on, and pads the processed signal by whole samples when stages are
     // off so the total stays there: switching stages never moves the sound in time. Only the
-    // oversampling changes it (41 samples at 44.1 kHz with Min Phase, 86 with Linear Phase), and the
-    // host is told (see notifierMain).
-    static int constantLatency(double sr, bool linear)
+    // oversampling changes it (at 44.1 kHz: 41 samples with Min Phase, 86 with Linear Phase; at 4x,
+    // 42 and 97), and the host is told (see notifierMain).
+    static int constantLatency(double sr, bool linear, bool quad)
     {
-        return (int)std::lround(lossLatency(sr) + hystLatency(linear) + kCompLatency);
+        return (int)std::lround(lossLatency(sr) + hystLatency(linear, quad) + kCompLatency);
     }
 
     // Everything upstream does once per host block happens here, once per 64 frames.
@@ -376,7 +381,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         midSide_.startInput(knob(kBalance));
         tone_.startIn(on(kToneOn), knob(kBass), knob(kTreble), knob(kToneFreq));
         comp_.startBlock(on(kCompOn), knob(kCompAmt), knob(kCompAttack), knob(kCompRelease));
-        tape_.startBlock(on(kHystOn), (int)std::lround(knob(kMode)), on(kOsMode), knob(kDrive), knob(kSat), knob(kWidth));
+        tape_.startBlock(on(kHystOn), (int)std::lround(knob(kMode)), on(kOsMode), on(kOsFactor), knob(kDrive), knob(kSat), knob(kWidth));
         tone_.startOut(on(kToneOn), knob(kBass), knob(kTreble), knob(kToneFreq));
         chew_.startBlock(on(kChewOn), knob(kChewDepth), knob(kChewFreq), knob(kChewVar));
         degrade_.setKnobs(on(kDegPoint1x), knob(kDegDepth), knob(kDegAmt), knob(kDegVar), knob(kDegEnv));
@@ -388,8 +393,8 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         // ChowtapeModelAudioProcessor::latencyCompensation, plus the pad. The tape stage's latency
         // follows the oversampler it runs (it switches only while the stage runs, as upstream's);
         // the total follows the switch at once.
-        latency_ = constantLatency(sampleRate_, on(kOsMode));
-        const float lat = upstreamLatency(on(kLossOn), on(kHystOn), on(kCompOn), tape_.linear);
+        latency_ = constantLatency(sampleRate_, on(kOsMode), on(kOsFactor));
+        const float lat = upstreamLatency(on(kLossOn), on(kHystOn), on(kCompOn), tape_.linear, tape_.quad);
         const int newPad = latency_ - (int)std::lround(lat);
         padFrom_ = pad_ < 0 ? newPad : pad_;
         pad_ = newPad;
@@ -692,9 +697,9 @@ protected:
                     }
                 }
             }
-            // The Oversampling switch changes the latency: the host is told once the new figure has
+            // The Oversampling and OS Factor switches change the latency: the host is told once the new figure has
             // held for half a second and nothing is being turned (CHIMERA's and VHS Vibes' pattern)
-            const int wantLatency = constantLatency(sampleRate_, on(kOsMode));
+            const int wantLatency = constantLatency(sampleRate_, on(kOsMode), on(kOsFactor));
             if (wantLatency != latCandidate) { latCandidate = wantLatency; latStable = 0; }
             else if (latStable < kLatencySteady) ++latStable;
             if (latStable >= kLatencySteady && knobLooks == 0 && speaking()

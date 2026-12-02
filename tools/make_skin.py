@@ -104,6 +104,19 @@ MODE_KEY_IMG = (MODE_KEY_W + 2 * KEY_PAD[0], KEY_IMG[1])          # 68 x 78
 RECTS_1 = ["70 279 564 180", "646 279 564 180", "70 466 564 112", "646 466 564 112"]
 RECTS_N = ["70 228 564 178", "646 228 564 178", "70 416 564 178", "646 416 564 178"]
 
+# The BACK page: the machine's rear panel, seen from behind. One cast panel; cooling slots along the
+# top, the rating plate, the line connectors and the remote socket, the mains inlet and fuse; the
+# OVERSAMPLING switches in a silkscreened box at the lower left (one Q-Link group: Q-Links 5 and 6).
+BACK_PANEL = (40, 8, 1240, 620)
+BACK_RATING = (84, 140, 480, 318)
+BACK_OS_BOX = (84, 352, 616, 604)          # the silkscreened OVERSAMPLING box
+BACK_SWITCHES = [(49, 252, 476, "FILTER", "LINEAR PHASE", "MIN PHASE"),
+                 (52, 448, 476, "RATE", "4X", "2X")]   # pid, center x, y, caption, up, down
+TOG_IMG = (90, 155)                        # a toggle's picture; the nut's center in its middle
+TOG_SCALE = 1.25                           # drawn on a 72 x 124 grid, scaled up
+RECT_BACK = ["0 0 0 0", "0 0 0 0", "%d %d %d %d" % (BACK_OS_BOX[0] - 10, BACK_OS_BOX[1] - 10,
+                                                     BACK_OS_BOX[2] - BACK_OS_BOX[0] + 20, BACK_OS_BOX[3] - BACK_OS_BOX[1] + 20), "0 0 0 0"]
+
 # --------------------------------------------------------------------------------------------
 # Palette
 # --------------------------------------------------------------------------------------------
@@ -159,17 +172,19 @@ PARAM_NAMES = {
     35: "Deg Depth", 36: "Deg Amount", 37: "Deg Variance", 38: "Deg Envelope", 39: "Chew",
     40: "Chew Depth", 41: "Chew Freq", 42: "Chew Variance", 43: "Mid/Side", 44: "Balance",
     45: "Stereo Makeup", 46: "Reel", 47: "Level In", 48: "Level Out", 49: "Oversampling",
-    50: "Flutter Sync", 51: "Wow Sync",
+    50: "Flutter Sync", 51: "Wow Sync", 52: "OS Factor",
 }
 STEP_ENDS = {50: ("FREE", "1/1"), 51: ("FREE", "8 BARS")}
 # Choice parameters' entries, for the menu overlay and the Q-Link knob's steps (src/Unreel.cpp)
 CHOICES = {
     19: None,   # MODE_CHOICES, below
     49: ["Min Phase", "Linear Phase"],
+    52: ["2x", "4x"],
     50: ["Free", "Tape", "1/8T", "1/8", "1/4T", "1/4", "1/2T", "1/2", "1/1T", "1/1"],
     51: ["Free", "Tape", "1 Bar T", "1 Bar", "2 Bars T", "2 Bars", "4 Bars T", "4 Bars", "8 Bars T", "8 Bars"],
 }
 P_MODE, P_AZIMUTH, P_REEL, P_LEVEL_IN, P_LEVEL_OUT = 19, 25, 46, 47, 48
+P_OS_MODE, P_OS_FACTOR = 49, 52
 MODE_CHOICES = ["RK2", "RK4", "NR4", "STN"]
 MODE_KEYS_X = [DECK_LEFT_KEYS[0] + MODE_STEP * i for i in range(len(MODE_CHOICES))]
 assert MODE_KEYS_X[-1] + MODE_KEY_W == DECK_LEFT_KEYS[2] + KEY_W, "the Mode keys must fill the span of the first three key places"
@@ -225,8 +240,9 @@ PAGES = [
         ("INPUT FILTERS", [B(3, "FILTERS"), K(4, "LOW CUT"), K(5, "HIGH CUT"), B(6, "MAKEUP")]),
         ("TONE", [B(7, "TONE"), K(8, "BASS", "bi"), K(9, "TREBLE", "bi"), K(10, "TRANSITION")]),
         ("COMPRESSOR", [B(11, "COMP"), K(12, "AMOUNT"), K(13, "ATTACK"), K(14, "RELEASE")]),
-        ("STEREO", [B(43, "MID/SIDE"), K(44, "BALANCE", "bi"), B(45, "MAKEUP"), B(49, "LIN PHASE")]),
+        ("STEREO", [B(43, "MID/SIDE"), K(44, "BALANCE", "bi"), B(45, "MAKEUP"), None]),
     ]},
+    {"name": "BACK", "view": "back"},
 ]
 FLOW = ["IN", "FILTERS", "M/S", "TONE", "COMP", "TAPE", "CHEW", "DEGRADE", "WOW/FLUT", "LOSS", "OUT"]
 QLINK_FIRST = [13, 9, 5, 1]        # "RowTopDown": banks 13-16, 9-12, 5-8, 1-4 = blocks in reading order
@@ -1439,6 +1455,11 @@ def layout(page):
     Q-Link group (0..3) and its position in the group; keys also carry their cap's box. Blank
     plates come as {"w": "blank"}; the Mode keys as one {"w": "mode"}."""
     out = []
+    if page["view"] == "back":
+        for i, (pid, cx, cy, cap, up, down_) in enumerate(BACK_SWITCHES):
+            out.append({"w": "toggle", "pid": pid, "cap": cap, "box": (cx - 72, cy - 102, 144, 204),
+                        "group": 2, "pos": i, "center": (cx, cy)})
+        return out
     if page["view"] is None:
         for b, (title, cells) in enumerate(DECK_BLOCKS):
             for i, cell in enumerate(cells):
@@ -1480,6 +1501,8 @@ def dim_box(c):
 
 def moving_parts(page):
     """What moves on this page: [(kind, strip key, box (final px), parameter)] and the set of kinds."""
+    if page["view"] == "back":
+        return []
     plate, v = page_view(page)
     parts = []
     for center in (REEL_L, REEL_R):
@@ -1515,6 +1538,8 @@ def moving_parts(page):
 def draw_page(page, with_deco=True):
     """The page background in drawing px (RGBA). with_deco False leaves out every knob's scale and
     caption (the bare panel the dim pictures are made from)."""
+    if page["view"] == "back":
+        return draw_back(with_deco)
     first = page["view"] is None
     plate, v = page_view(page)
     panel = PANEL_1 if first else PANEL_N
@@ -1571,6 +1596,256 @@ def draw_page(page, with_deco=True):
     engrave(img, layer)
     # the machine last: on page 1 the reels stand in front of the panel's top edge and titles
     deck_scene(img, plate, v, {k for k, *_ in moving_parts(page)}, free=first, panel=panel)
+    return img
+
+
+# --------------------------------------------------------------------------------------------
+# The BACK page
+# --------------------------------------------------------------------------------------------
+CHROME = (198, 200, 203)
+
+
+def toggle_image(up, q=4):
+    """A bat-handle toggle switch seen from behind the machine: a chrome hex nut on its washer, the
+    threaded bushing, and the lever thrown up (on) or down (off), coming out toward the viewer and
+    throwing its shadow down and to the right."""
+    q = q * TOG_SCALE
+    n = (int(round(TOG_IMG[0] * 4)), int(round(TOG_IMG[1] * 4)))
+    cx, cy = n[0] / 2, n[1] / 2
+    yy, xx = np.mgrid[0:n[1], 0:n[0]]
+    dx, dy = xx - cx + 0.5, yy - cy + 0.5
+    r, th = np.hypot(dx, dy), np.arctan2(dy, dx)
+    img = Image.new("RGBA", n, (0, 0, 0, 0))
+    # washer and nut
+    washer = np.clip(25.0 * q - r + 0.5, 0, 1)
+    hexr = 20.0 * q * math.cos(math.pi / 6) / np.maximum(np.cos(((th + math.pi / 6) % (math.pi / 3)) - math.pi / 6), 1e-6)
+    nut = np.clip(hexr - r + 0.5 * q, 0, 1)
+    foot = Image.fromarray((washer * 255).astype(np.uint8), "L")
+    cast(img, foot, 1.2 * q, 2.4 * q, 2.4 * q, 0.75)
+    z = relief(washer, 1.4 * q, depth=1.2 * q) + relief(nut, 2.4 * q, depth=3.4 * q)
+    bush = np.clip(11.0 * q - r + 0.5, 0, 1)
+    z = z + relief(bush, 2.0 * q, depth=3.0 * q, convex=True) + bush * 0.35 * q * np.sin(r / (1.1 * q) * 2 * math.pi)
+    dif, spec = shade(z, amb=0.30, gloss=0.95, shin=14.0, fill=0.5)
+    base = np.array(CHROME, float)[None, None, :] * (0.72 + 0.28 * np.clip(-dy / (25.0 * q), -1, 1) * 0.5)[:, :, None]
+    rgb = base * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    rgb = rgb * (1.0 - 0.45 * (washer - nut).clip(0, 1))[:, :, None]          # the washer is duller steel
+    img.alpha_composite(rgba(rgb, washer))
+    # the bushing's dark hole the lever comes out of
+    hole = Image.new("L", n, 0)
+    ImageDraw.Draw(hole).ellipse((cx - 5.2 * q, cy - 5.2 * q, cx + 5.2 * q, cy + 5.2 * q), fill=255)
+    img.paste((12, 12, 13, 255), (0, 0), hole.filter(ImageFilter.GaussianBlur(0.8 * q)))
+    # the lever: a tapered chrome rod to a ball, its height rising toward the viewer
+    sgn = -1.0 if up else 1.0
+    L = 46.0 * q
+    t = np.clip((dy * sgn) / L, 0, 1)
+    rad = (4.6 - 1.4 * t) * q
+    d = np.hypot(dx, dy - sgn * t * L)
+    rod = np.clip(rad - d + 0.5, 0, 1) * ((dy * sgn) > -2.0 * q)
+    zrod = 10.0 * q + 34.0 * q * t + np.sqrt(np.clip(rad * rad - d * d, 0, None))
+    bd = np.hypot(dx, dy - sgn * L)
+    br = 6.6 * q
+    ball = np.clip(br - bd + 0.5, 0, 1)
+    zball = 44.0 * q + np.sqrt(np.clip(br * br - bd * bd, 0, None))
+    lev = np.maximum(rod, ball)
+    zl = np.where(ball > 0, np.maximum(zball, zrod * (rod > 0)), zrod)
+    sh = Image.fromarray((lev * 255).astype(np.uint8), "L")
+    cast(img, sh, 7.0 * q, 11.0 * q, 3.0 * q, 0.55)                            # its shadow on the nut and panel
+    gy, gx = np.gradient(zl)
+    nz = 1.0 / np.sqrt(1.0 + gx * gx + gy * gy)
+    nx, ny = -gx * nz, -gy * nz
+    lam = np.clip(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], 0, None)
+    spec2 = np.clip(nx * HALF[0] + ny * HALF[1] + nz * HALF[2], 0, 1) ** 28
+    env = 0.5 + 0.5 * np.clip(-ny * sgn * -1.0 + -nx * 0.3, -1, 1)               # a chrome rod mirrors the room: a bright and a dark band
+    lum = 40.0 + 150.0 * lam + 70.0 * env + 255.0 * spec2
+    rgbl = np.array(CHROME, float)[None, None, :] / 200.0 * lum[:, :, None]
+    img.alpha_composite(rgba(rgbl, lev))
+    return img.resize(TOG_IMG, Image.LANCZOS)
+
+
+def vent_slots(img, x0, x1, y0, y1, pitch=17, w=7):
+    """Cooling slots punched through the panel: dark, with a lit lower edge and a shaded upper one."""
+    d = ImageDraw.Draw(img, "RGBA")
+    x = x0
+    while x + w <= x1:
+        d.rounded_rectangle((sc(x), sc(y0), sc(x + w), sc(y1)), sc(w / 2), fill=(8, 9, 10, 255))
+        d.rounded_rectangle((sc(x) + S, sc(y0) + S, sc(x + w) - S, sc(y0) + sc(w / 2) + S), sc(w / 2), fill=(0, 0, 0, 120))
+        d.arc((sc(x), sc(y1 - w), sc(x + w), sc(y1)), 20, 160, fill=RULE_HI + (110,), width=S)
+        x += pitch
+
+
+def xlr(img, dl, cx, cy, male):
+    """An XLR connector in its square flange: two fixing screws, the latch tab, the insert with pins
+    (male) or sockets (female)."""
+    fl = 26
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle((sc(cx - fl), sc(cy - fl), sc(cx + fl), sc(cy + fl)), sc(5), fill=255)
+    cast(img, m, sc(1.0), sc(2.0), sc(2.0), 0.6)
+    face = metal_disc(sc(fl * 1.3), tint=(170, 172, 175), seed=int(cx), contrast=0.6, rim=sc(1.5))
+    face = face.crop((sc(fl * 0.3), sc(fl * 0.3), sc(fl * 0.3) + sc(2 * fl), sc(fl * 0.3) + sc(2 * fl)))
+    msq = rmask_px((sc(2 * fl), sc(2 * fl)), sc(5))
+    img.paste(face, (sc(cx - fl), sc(cy - fl)), msq)
+    for sx, sy in ((cx - fl + 6, cy - fl + 6), (cx + fl - 6, cy + fl - 6)):
+        screw(img, sx, sy, 2.6)
+    ins = metal_disc(sc(18), tint=(30, 31, 33), seed=7, contrast=0.25, rim=sc(2.0))
+    img.alpha_composite(ins, (sc(cx - 18), sc(cy - 18)))
+    d = ImageDraw.Draw(img, "RGBA")
+    for k, (px, py) in enumerate(((-6.5, -4.0), (6.5, -4.0), (0.0, 7.0))):
+        rr = 2.6 if male else 2.2
+        col = (200, 186, 140, 255) if male else (6, 6, 7, 255)
+        d.ellipse((sc(cx + px - rr), sc(cy + py - rr), sc(cx + px + rr), sc(cy + py + rr)), fill=col)
+    d.rounded_rectangle((sc(cx - 4), sc(cy - 22), sc(cx + 4), sc(cy - 17)), sc(1.5), fill=(150, 152, 155, 255))
+
+
+def din_socket(img, cx, cy):
+    """The 8-pin REMOTE socket: a turned ring, a black insert, the pins on a circle and the key."""
+    ring = metal_disc(sc(20), tint=(176, 178, 181), seed=9, contrast=0.8, rim=sc(2.5))
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).ellipse((sc(cx - 20), sc(cy - 20), sc(cx + 20), sc(cy + 20)), fill=255)
+    cast(img, m, sc(1.0), sc(2.0), sc(2.0), 0.6)
+    img.alpha_composite(ring, (sc(cx - 20), sc(cy - 20)))
+    d = ImageDraw.Draw(img, "RGBA")
+    d.ellipse((sc(cx - 13), sc(cy - 13), sc(cx + 13), sc(cy + 13)), fill=(16, 17, 18, 255))
+    for k in range(7):
+        a = math.radians(-180 + k * 30)
+        px, py = cx + 7.5 * math.cos(a), cy + 7.5 * math.sin(a) * -1
+        d.ellipse((sc(px - 1.6), sc(py - 1.6), sc(px + 1.6), sc(py + 1.6)), fill=(196, 182, 136, 255))
+    d.ellipse((sc(cx - 1.6), sc(cy - 1.6), sc(cx + 1.6), sc(cy + 1.6)), fill=(196, 182, 136, 255))
+    d.rectangle((sc(cx - 2), sc(cy + 10), sc(cx + 2), sc(cy + 14)), fill=(176, 178, 181, 255))
+
+
+def mains_inlet(img, cx, cy):
+    """An IEC mains inlet: a black molded housing with its sloped corners and the three pins."""
+    w, h = 64, 46
+    poly = [(cx - w / 2, cy - h / 2), (cx + w / 2, cy - h / 2), (cx + w / 2, cy + h / 2 - 12), (cx + w / 2 - 12, cy + h / 2),
+            (cx - w / 2 + 12, cy + h / 2), (cx - w / 2, cy + h / 2 - 12)]
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).polygon([(sc(x), sc(y)) for x, y in poly], fill=255)
+    cast(img, m, sc(1.0), sc(2.5), sc(2.5), 0.7)
+    A = as_arr(m)
+    sub = (sc(cx - w / 2 - 4), sc(cy - h / 2 - 4), sc(cx + w / 2 + 4), sc(cy + h / 2 + 4))
+    a = A[sub[1]:sub[3], sub[0]:sub[2]]
+    dif, spec = shade(relief(a, sc(3.0), depth=sc(2.5), convex=True), amb=0.40, gloss=0.30, shin=8.0, fill=0.4)
+    rgb = np.array((34, 35, 37), float)[None, None, :] * dif[:, :, None] + (255.0 * spec)[:, :, None]
+    img.alpha_composite(rgba(rgb, a), sub[:2])
+    d = ImageDraw.Draw(img, "RGBA")
+    d.rounded_rectangle((sc(cx - w / 2 + 7), sc(cy - h / 2 + 7), sc(cx + w / 2 - 7), sc(cy + h / 2 - 7)), sc(3), fill=(10, 10, 11, 255))
+    for px, py in ((-11, -3), (11, -3), (0, 9)):
+        d.rounded_rectangle((sc(cx + px - 2.2), sc(cy + py - 4.5), sc(cx + px + 2.2), sc(cy + py + 4.5)), sc(1), fill=(190, 178, 136, 255))
+
+
+def fuse_holder(img, cx, cy):
+    """A screw-in fuse holder: a knurled black cap with a slot, in its threaded collar."""
+    collar = metal_disc(sc(18), tint=(150, 152, 155), seed=11, contrast=0.7, rim=sc(2.0))
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).ellipse((sc(cx - 18), sc(cy - 18), sc(cx + 18), sc(cy + 18)), fill=255)
+    cast(img, m, sc(1.0), sc(2.0), sc(2.0), 0.6)
+    img.alpha_composite(collar, (sc(cx - 18), sc(cy - 18)))
+    R = sc(13)
+    rr, th = polar(R)
+    knurl = 0.35 * sc(1) * (np.cos(th * 24) > 0)
+    z = relief(np.clip(R - rr, 0, 1), sc(3.0), depth=sc(3.0), convex=True) + knurl * (rr > R * 0.78)
+    slot = np.clip((sc(1.6) - np.abs(rr * np.sin(th - 0.4))) / sc(0.6), 0, 1) * (rr < R * 0.6)
+    dif, spec = shade(z - slot * sc(1.5), amb=0.38, gloss=0.4, shin=10.0, fill=0.4)
+    rgb = np.array((30, 31, 33), float)[None, None, :] * (dif * (1 - 0.6 * slot))[:, :, None] + (255.0 * spec)[:, :, None]
+    img.alpha_composite(rgba(rgb, np.clip(R - rr, 0, 1)), (sc(cx) - R, sc(cy) - R))
+
+
+def ground_post(img, cx, cy):
+    """A binding post for the ground lead: a knurled nut on a threaded stud."""
+    nut = metal_disc(sc(12), tint=(190, 168, 120), seed=13, contrast=0.9, rim=sc(2.0))
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).ellipse((sc(cx - 12), sc(cy - 12), sc(cx + 12), sc(cy + 12)), fill=255)
+    cast(img, m, sc(1.5), sc(3.0), sc(2.5), 0.65)
+    img.alpha_composite(nut, (sc(cx - 12), sc(cy - 12)))
+    d = ImageDraw.Draw(img, "RGBA")
+    d.ellipse((sc(cx - 3.5), sc(cy - 3.5), sc(cx + 3.5), sc(cy + 3.5)), fill=(70, 60, 40, 255))
+
+
+def rating_plate(img):
+    """The rating plate: brushed aluminum, riveted, the lettering engraved and filled black."""
+    x0, y0, x1, y1 = BACK_RATING
+    plate_onto(img, BACK_RATING, brushed(x1 - x0, y1 - y0, (190, 192, 194), amount=6.0, seed=301, sheen=0.7), r=4, bevel=1.6, gloss=0.5)
+    for x in (x0 + 10, x1 - 10):
+        for y in (y0 + 10, y1 - 10):
+            screw(img, x, y, 2.8)
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    dl = ImageDraw.Draw(layer, "RGBA")
+    ink = (22, 23, 25)
+    cx = (x0 + x1) / 2
+    text(dl, (cx, y0 + 36), NAME, ddin(34), ink, tracking=10)
+    dl.rectangle((sc(cx - 120), sc(y0 + 60), sc(cx + 120), sc(y0 + 60) + S), fill=OXIDE + (255,))
+    text(dl, (cx, y0 + 80), "\u00bc-INCH 2-TRACK TAPE MACHINE", ddin(14), ink, tracking=2.4)
+    rows = [("MODEL", "UR-1"), ("SERIAL No.", "2026-0001"), ("POWER", "117 V ~ 60 Hz  45 W"), ("TAPE SPEEDS", "3\u00be  7\u00bd  15  30 IPS")]
+    for i, (k, v) in enumerate(rows):
+        y = y0 + 108 + i * 18
+        text(dl, (x0 + 34, y), k, ddin(11.5, bold=False), (60, 62, 66), anchor="lm", tracking=1.4)
+        text(dl, (x0 + 160, y), v, ddin(12.5), ink, anchor="lm", tracking=1.2)
+    engrave(img, layer, depth=1)
+
+
+def silk(dl, x, y, s, size=12.5, color=None, anchor="mm", tracking=1.6, bold=True):
+    text(dl, (x, y), s, ddin(size, bold=bold), color or CREAM, anchor=anchor, tracking=tracking)
+
+
+def draw_back(with_deco=True):
+    img = Image.new("RGBA", (sc(W), sc(H)), GROUND + (255,))
+    plate_onto(img, BACK_PANEL, painted(BACK_PANEL[2] - BACK_PANEL[0], BACK_PANEL[3] - BACK_PANEL[1], blend_col(PANEL, (0, 0, 0), 0.12), seed=401),
+               bevel=2.4, gloss=0.16)
+    bx0, by0, bx1, by1 = BACK_PANEL
+    for sx in (bx0 + 14, (bx0 + bx1) / 2, bx1 - 14):
+        for sy in (by0 + 14, by1 - 14):
+            screw(img, sx, sy, 4.6)
+    for sy in ((by0 + by1) / 2,):
+        for sx in (bx0 + 14, bx1 - 14):
+            screw(img, sx, sy, 4.6)
+    vent_slots(img, 96, 1186, 34, 104)
+    rating_plate(img)
+    d = ImageDraw.Draw(img, "RGBA")
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    dl = ImageDraw.Draw(layer, "RGBA")
+    # the line connectors and the remote socket
+    header(d, dl, 660, 146, 255, "LINE INPUT")
+    header(d, dl, 945, 146, 255, "LINE OUTPUT")
+    for i, (x, lab) in enumerate(((724, "L / 1"), (851, "R / 2"))):
+        xlr(img, dl, x, 214, male=False)
+        silk(dl, x, 262, lab, 11.5, MUTED)
+    for i, (x, lab) in enumerate(((1009, "L / 1"), (1136, "R / 2"))):
+        xlr(img, dl, x, 214, male=True)
+        silk(dl, x, 262, lab, 11.5, MUTED)
+    silk(dl, 787, 296, "+4 dBu  BALANCED", 10.5, MUTED, bold=False)
+    silk(dl, 1072, 296, "+4 dBu  BALANCED", 10.5, MUTED, bold=False)
+    # power
+    header(d, dl, 660, 352, 540, "POWER")
+    din_socket(img, 724, 444)
+    silk(dl, 724, 488, "REMOTE", 11.5, MUTED)
+    ground_post(img, 862, 444)
+    silk(dl, 862, 488, "GND", 11.5, MUTED)
+    fuse_holder(img, 999, 444)
+    silk(dl, 999, 488, "FUSE", 11.5, MUTED)
+    silk(dl, 999, 504, "T 1 A  250 V", 10, MUTED, bold=False)
+    mains_inlet(img, 1136, 444)
+    silk(dl, 1136, 488, "AC IN", 11.5, MUTED)
+    silk(dl, 1136, 504, "117 V ~ 60 Hz", 10, MUTED, bold=False)
+    silk(dl, 930, 566, "CAUTION: TO REDUCE THE RISK OF ELECTRIC SHOCK, DO NOT REMOVE THE COVER.", 9.5, MUTED, bold=False, tracking=1.0)
+    silk(dl, 930, 582, "NO USER-SERVICEABLE PARTS INSIDE.", 9.5, MUTED, bold=False, tracking=1.0)
+    # the OVERSAMPLING box
+    ox0, oy0, ox1, oy1 = BACK_OS_BOX
+    dl.rounded_rectangle((sc(ox0), sc(oy0), sc(ox1), sc(oy1)), sc(6), outline=MUTED + (255,), width=S)
+    tw = text_w(dl, "OVERSAMPLING", ddin(15), 2.0) + 24
+    cxb = (ox0 + ox1) / 2
+    dl.rectangle((sc(cxb - tw / 2), sc(oy0) - S, sc(cxb + tw / 2), sc(oy0) + S), fill=(0, 0, 0, 0))
+    layer_clear = Image.new("L", img.size, 0)
+    ImageDraw.Draw(layer_clear).rectangle((sc(cxb - tw / 2), sc(oy0) - 2 * S, sc(cxb + tw / 2), sc(oy0) + 2 * S), fill=255)
+    layer.putalpha(ImageChops.subtract(layer.getchannel("A"), layer_clear))
+    silk(dl, cxb, oy0, "OVERSAMPLING", 15, CREAM, tracking=2.0)
+    if with_deco:
+        for pid, x, y, cap, up, down_ in BACK_SWITCHES:
+            silk(dl, x, y - 90, up, 13, CREAM)
+            silk(dl, x, y + 90, down_, 13, CREAM)
+            dl.polygon([(sc(x), sc(y - 78)), (sc(x - 4.5), sc(y - 71)), (sc(x + 4.5), sc(y - 71))], fill=MUTED + (255,))
+            dl.polygon([(sc(x), sc(y + 78)), (sc(x - 4.5), sc(y + 71)), (sc(x + 4.5), sc(y + 71))], fill=MUTED + (255,))
+            silk(dl, x, oy1 - 16, cap, 12.5, MUTED, tracking=2.0)
+    engrave(img, layer)
     return img
 
 
@@ -1637,6 +1912,15 @@ def key_def(w, h, bx, caption, switch=None):
     for suffix, f, inv in looks:
         children.append(G.entry("key" + suffix, "Button", G.button_data(key_file(caption, "on" + f), key_file(caption, "off" + f), 1, 1),
                                 "%d %d %d %d" % ((bx, by) + KEY_IMG), "No", "Show", "Always", invalidating=inv))
+    return G.component_definition(G.control_actions("menu overlay", double_click=False), children, "00000000")
+
+
+def toggle_def(w, h):
+    """A rear-panel toggle switch: the lever up while the parameter is on (Linear Phase, 4x)."""
+    children = [focus_entry(w, h)]
+    bx, by = (w - TOG_IMG[0]) // 2, (h - TOG_IMG[1]) // 2
+    children.append(G.entry("toggle", "Button", G.button_data("toggle_up.png", "toggle_down.png", 1, 1),
+                            "%d %d %d %d" % ((bx, by) + TOG_IMG), "No", "Show", "Always"))
     return G.component_definition(G.control_actions("menu overlay", double_click=False), children, "00000000")
 
 
@@ -1707,13 +1991,16 @@ def build_tui():
             elif c["w"] == "mode":
                 dname = "cvMode"
                 defs.setdefault(dname, mode_def(w, h))
+            elif c["w"] == "toggle":
+                dname = "cvToggle"
+                defs.setdefault(dname, toggle_def(w, h))
             else:
                 bx = c["key"][0] - KEY_PAD[0] - x
                 dname = "cvKey %dx%d %s" % (w, h, key_slug(c["cap"])) + (" dim %s" % STAGES[sw][0] if sw is not None else "")
                 defs.setdefault(dname, key_def(w, h, bx, c["cap"], sw))
             children.append(G.entry(PARAM_NAMES[pid], dname, G.obj(("version", 1), ("handleName", "Data")), "%d %d %d %d" % c["box"],
                                     "Yes", "Hide", "Always", remap=[("Data", "Parameter %d" % pid)]))
-        rects = list(RECTS_1 if first else RECTS_N)
+        rects = list(RECT_BACK if page["view"] == "back" else RECTS_1 if first else RECTS_N)
         groups_used = {c["group"] for c in cells if c["w"] != "blank"}
         rects = [r if g in groups_used else "0 0 0 0" for g, r in enumerate(rects)]
         tabs.append(G.obj(("version", 1), ("tabName", page["name"]), ("fnKeyIndex", ti), ("fnKeySubIndex", 0),
@@ -1723,7 +2010,7 @@ def build_tui():
     deflist.append(("knob overlay", G.overlay_component("KnobOverlay", G.knob_overlay_data(False), ARGB_OVERLAY)))
     deflist.append(("knob overlay bipolar", G.overlay_component("KnobOverlay", G.knob_overlay_data(True), ARGB_OVERLAY)))
     deflist.append(("menu overlay", G.overlay_component("MenuOverlay", G.menu_overlay_data(), ARGB_OVERLAY)))
-    discrete = sorted(p for p in referenced if p in CHOICES or p in STAGES or p in (6, 33, 43, 45))
+    discrete = sorted(p for p in referenced if p in CHOICES or p in STAGES or p in (6, 33, 43, 45))   # 49, 52 via CHOICES
     replacements = [G.obj(("key", "Parameter %d" % p), ("value", MODE_CHOICES if p == P_MODE else CHOICES.get(p) or ["Off", "On"]))
                     for p in discrete]
     page_data = G.obj(
@@ -1815,6 +2102,10 @@ def compose(page, images, params, values=None, frames=None):
             s = p["text"] if "text" in p else p["display"] + (" " + p["label"] if p["label"] else "")
             d.text((x + VALUE_BOX[0] + VALUE_BOX[2] / 2, y + VALUE_BOX[1] + VALUE_BOX[3] / 2), s, font=vf,
                    fill=DIM_TEXT if dim else CREAM, anchor="mm")
+        elif c["w"] == "toggle":
+            cx, cy = c["center"]
+            img.alpha_composite(images["toggle_up.png" if on(pid) else "toggle_down.png"],
+                                (cx - TOG_IMG[0] // 2, cy - TOG_IMG[1] // 2))
         elif c["w"] == "mode":
             cur = int(round(val(pid) * (len(MODE_CHOICES) - 1)))
             for i, (kx, ky) in enumerate(c["keys"]):
@@ -1868,7 +2159,7 @@ def check_pages():
         if len(pids) != len(set(pids)):
             sys.exit("make_skin: page %s shows a parameter twice" % page["name"])
         shown.update(pids)
-    missing = sorted((set(range(46)) | {49, 50, 51}) - shown)
+    missing = sorted((set(range(46)) | {49, 50, 51, 52}) - shown)
     if missing:
         sys.exit("make_skin: parameters not on any page: " + ", ".join(PARAM_NAMES[p] for p in missing))
 
@@ -1892,8 +2183,13 @@ def main():
     images.update(key_pictures())
     images["blank.png"] = blank_plate()
     images["nameplate.png"] = nameplate()
+    images["toggle_up.png"] = toggle_image(True)
+    images["toggle_down.png"] = toggle_image(False)
 
     for page in PAGES:
+        if page["view"] == "back":
+            images["bg_back.png"] = down(draw_page(page)).convert("RGB")
+            continue
         plate, v = page_view(page)
         for kind, key, box, pid, center in moving_parts(page):
             fname = strip_file(key)
@@ -1928,6 +2224,7 @@ def main():
     for pi, page in enumerate(PAGES):
         shots.append(("page_%d_%s" % (pi + 1, page["name"].lower()), pi, {}, {}))
     shots.append(("page_1_deck_stages_off", 0, {15: 0.0, 26: 0.0, 7: 0.0}, {}))
+    shots.append(("page_5_back_linear_4x", 4, {P_OS_MODE: 1.0, P_OS_FACTOR: 1.0}, {}))
     shots.append(("page_1_deck_mode_stn", 0, {P_MODE: 1.0}, {}))
     moving = {P_REEL: REEL_FRAMES // 3, P_LEVEL_IN: 38, P_LEVEL_OUT: 41}
     shots.append(("page_1_deck_moving", 0, {}, moving))

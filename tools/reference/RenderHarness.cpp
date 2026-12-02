@@ -246,6 +246,26 @@ int osCoeffsCommand()
     juce::dsp::Oversampling<double> osl (2, 1, juce::dsp::Oversampling<double>::filterHalfBandFIREquiripple, true, false);
     std::printf ("latency (base-rate samples): %.17g\n", osl.getLatencyInSamples());
 
+    // 4x (os_factor 2): JUCE chains two 2x stages. The first (base rate <-> 2x) is the 2x design
+    // above; the second (2x <-> 4x) uses transition width 0.10 / 0.12 and -80 / -65 dB.
+    std::printf ("hysteresis 4x, second stage (double)\n");
+    printPolyphase<double> ("up2", 0.10, -80.0);
+    printPolyphase<double> ("down2", 0.12, -65.0);
+    juce::dsp::Oversampling<double> os4 (2, 2, juce::dsp::Oversampling<double>::filterHalfBandPolyphaseIIR, true, false);
+    std::printf ("latency 4x (base-rate samples): %.17g\n", os4.getLatencyInSamples());
+    std::printf ("hysteresis 4x linear phase, second stage (double)\n");
+    for (auto [name, tw, db] : { std::tuple<const char*, double, double> { "up2", 0.10, -80.0 },
+                                 std::tuple<const char*, double, double> { "down2", 0.12, -65.0 } })
+    {
+        auto c = juce::dsp::FilterDesign<double>::designFIRLowpassHalfBandEquirippleMethod (tw, db);
+        const auto n = c->getFilterOrder() + 1;
+        std::printf ("%s: %d taps\n", name, (int) n);
+        for (size_t k = 0; k < n; ++k)
+            std::printf ("  %.17g\n", c->getRawCoefficients()[k]);
+    }
+    juce::dsp::Oversampling<double> osl4 (2, 2, juce::dsp::Oversampling<double>::filterHalfBandFIREquiripple, true, false);
+    std::printf ("latency 4x linear (base-rate samples): %.17g\n", osl4.getLatencyInSamples());
+
     // The compressor's oversampler: float, with integer latency (a Thiran fractional delay after the
     // way down). The design runs in float, so its coefficients can differ from the double ones.
     std::printf ("compression (float, integer latency)\n");

@@ -44,6 +44,16 @@ struct CompFilters {
     };
 };
 
+// 4x only: JUCE's second stage (2x <-> 4x) for the hysteresis, transition width 0.10 and -80 dB
+// up, 0.12 and -65 dB down, designed in double and rounded to float (RenderHarness --os-coeffs).
+// The 4x total latency is 4.4327 samples at the base rate.
+struct HystFilters2 {
+    static constexpr int kUpStages = 5, kUpDirect = 3;
+    static constexpr int kDownStages = 4, kDownDirect = 2;
+    static constexpr float kUp[kUpStages] = {0.05423078f, 0.39879698f, 0.86291784f, 0.19969958f, 0.62109685f};
+    static constexpr float kDown[kDownStages] = {0.07076595f, 0.51316756f, 0.2578531f, 0.81731737f};
+};
+
 template <typename Filters>
 struct Oversampler2x {
     static constexpr int kUpStages = Filters::kUpStages, kUpDirect = Filters::kUpDirect;

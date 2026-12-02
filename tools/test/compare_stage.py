@@ -70,7 +70,16 @@ def rel(err, ref):
 
 
 NUDGE = np.float32(1.0 + 2.0 ** -23)
-UPSTREAM_ONLY = {"os_factor", "os_render_factor", "os_render_mode", "os_render_like_realtime", "mix_group"}
+UPSTREAM_ONLY = {"os_render_factor", "os_render_mode", "os_render_like_realtime", "mix_group"}
+
+
+def to_port(k, v):
+    """An upstream value as the port takes it: upstream's os_factor counts 1x, 2x, 4x, 8x, 16x; the
+    port's counts 2x, 4x."""
+    if k == "os_factor":
+        return str(min(max(int(round(float(v))) - 1, 0), 1))
+    return v
+
 failed = 0
 skip = int(args.skip * 44100)
 print(f"{'render':44s} {'all':>7s} {'after':>7s} {'peak':>7s} {'floor':>7s}"
@@ -81,7 +90,7 @@ for c in manifest["cases"]:
     if c["base"].get("single_prepare"):
         continue
     sets = ",".join(f"{k}={v}" for k, v in c["settings"].items())
-    port_sets = sets
+    port_sets = ",".join(f"{k}={to_port(k, v)}" for k, v in c["settings"].items())
     if "program" in c["base"]:
         # a program: every value upstream holds after loading it, for the parameters the port has
         if not args.harness:
@@ -93,7 +102,7 @@ for c in manifest["cases"]:
         if float(held.get("mode", 0)) in (3.0, 5.0):   # NR8 (played as NR4 by the port) and V1
             print(f"{c['name']:44s} skipped: mode {['RK2', 'RK4', 'NR4', 'NR8', 'STN', 'V1'][int(float(held['mode']))]}")
             continue
-        port_sets = ",".join(f"{k}={v}" for k, v in held.items() if k not in UPSTREAM_ONLY)
+        port_sets = ",".join(f"{k}={to_port(k, v)}" for k, v in held.items() if k not in UPSTREAM_ONLY)
     elif args.harness and sets:
         # the values upstream's processor actually holds for these settings (skewed knobs can land a
         # float step away from the typed value), passed to the port as they are
@@ -103,7 +112,7 @@ for c in manifest["cases"]:
             hv.append("--defaults")
         held = dict(l.split("=", 1) for l in subprocess.run(hv, check=True, env=env, capture_output=True,
                                                              text=True).stdout.split() if "=" in l)
-        port_sets = ",".join(f"{k}={held.get(k, v)}" for k, v in c["settings"].items())
+        port_sets = ",".join(f"{k}={to_port(k, held.get(k, v))}" for k, v in c["settings"].items())
     for s in c["signals"]:
         stem = f"{c['name']}__{s}"
         out = out_dir / f"{stem}.f32"
