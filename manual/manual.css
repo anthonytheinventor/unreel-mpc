@@ -1,0 +1,197 @@
+/* manual.css - the look of the UNREEL user manual.
+   A template: tools/make_manual.py replaces the tokens in double braces (the skin's palette from
+   tools/make_skin.py, font stacks, the D-DIN files, the footer) and puts the result into the HTML.
+   The look follows the skin: graphite console, brushed silver, cream lettering, one oxide accent and
+   amber lamps. Text pages are warm paper with graphite ink; the cover and the page openers are the
+   console itself. Sizes are in mm and pt because the page is printed (A4, with margins that also
+   survive US Letter). */
+
+@font-face { font-family: "D-DIN"; font-weight: 400; src: url("{{font_regular}}") format("truetype"); }
+@font-face { font-family: "D-DIN"; font-weight: 700; src: url("{{font_bold}}") format("truetype"); }
+
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm 16mm;
+  background-color: #f5f4f0;
+  @bottom-left  { content: "{{footer_left}}"; font: 700 7pt "D-DIN", Arial, sans-serif; letter-spacing: .12em; color: #8e9296; }
+  @bottom-right { content: counter(page); font: 700 9pt "D-DIN", Arial, sans-serif; color: {{oxide}}; }
+}
+@page full {
+  margin: 0;
+  background-color: {{ground}};
+  @bottom-left { content: none; } @bottom-right { content: none; }
+}
+
+:root {
+  --panel: {{panel}}; --panel-hi: {{panel_hi}}; --panel-lo: {{panel_lo}}; --plate: {{plate}};
+  --cream: {{cream}}; --muted: {{muted}}; --oxide: {{oxide}}; --amber: {{amber}}; --ground: {{ground}};
+  --tape: {{tape}}; --vu: {{vu_face}};
+  --paper: #f5f4f0; --ink: #1d1f22; --text: #2b2e32; --soft: #5b5f66; --rule: #d6d4cd; --zebra: #ecebe5;
+  --f-body: {{f_body}}; --f-mono: {{f_mono}}; --f-din: "D-DIN", "Arial Narrow", Arial, sans-serif;
+}
+@media screen { html, body { background: var(--paper); } }
+
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 10pt/1.5 var(--f-body); color: var(--text); }
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3; }
+a { color: inherit; text-decoration: none; }
+strong { font-weight: 700; color: var(--ink); }
+code { font: 8.6pt var(--f-mono); background: #e6e4dd; padding: .2mm 1mm; border-radius: .8mm; color: var(--ink); overflow-wrap: anywhere; }
+ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+li { margin-bottom: 1.4mm; break-inside: avoid; }
+ul li::marker { color: var(--oxide); }
+ol li::marker { color: var(--oxide); font: 700 9.5pt var(--f-din); }
+.pr { font: 700 .92em var(--f-din); letter-spacing: .06em; white-space: nowrap; color: var(--ink); }
+.pb { break-before: page; }
+.nw { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- headings */
+h2 { font: 700 13pt/1.2 var(--f-din); letter-spacing: .07em; text-transform: uppercase; color: var(--ink);
+  margin: 7mm 0 3mm; padding-bottom: 1.4mm; border-bottom: .35mm solid var(--ink); break-after: avoid; break-inside: avoid; }
+h2::before { content: ""; display: inline-block; width: 2.4mm; height: 2.4mm; background: var(--oxide); margin-right: 2.4mm; vertical-align: .2mm; }
+h3 { font: 700 10.5pt var(--f-body); color: var(--ink); margin: 5mm 0 1.8mm; break-after: avoid; }
+section.chapter { break-before: page; }
+section.chapter.cont { break-before: auto; margin-top: 9mm; }
+section.chapter > h2:first-of-type { margin-top: 1mm; }
+
+/* ---------------------------------------------------------------- chapter banner: a strip of console */
+.banner { position: relative; height: 30mm; border-radius: 2mm; overflow: hidden; margin: 0 0 6mm;
+  background: linear-gradient(160deg, var(--panel-hi), var(--panel) 45%, var(--panel-lo)); break-inside: avoid; break-after: avoid; }
+.banner svg.reel { position: absolute; right: -9mm; top: -9mm; width: 48mm; height: 48mm; }
+.banner .num { position: absolute; left: 7mm; top: 4.4mm; font: 700 9pt var(--f-din); letter-spacing: .14em; color: var(--amber); }
+.banner .num span { color: var(--muted); }
+.banner .title { position: absolute; left: 7mm; top: 9.6mm; width: 128mm; font: 700 19pt/1.05 var(--f-din); letter-spacing: .07em;
+  text-transform: uppercase; color: var(--cream); white-space: nowrap; }
+.banner .epi { position: absolute; left: 7mm; bottom: 4.2mm; width: 132mm; font: italic 9.4pt/1.3 var(--f-body); color: #c8cac5; }
+.banner .rule { position: absolute; left: 0; right: 0; bottom: 0; height: .9mm; background: var(--oxide); }
+
+/* ---------------------------------------------------------------- cover */
+.cover { page: full; position: relative; width: 210mm; height: 297mm; overflow: hidden; background: var(--ground); color: var(--cream); }
+.cover svg.scene { position: absolute; left: 0; top: 0; width: 210mm; height: 297mm; }
+.cover .name { position: absolute; left: 0; right: 0; top: 121mm; text-align: center; font: 700 62pt/1 var(--f-din); letter-spacing: .16em; padding-left: .16em; color: var(--cream); }
+.cover .tag { position: absolute; left: 0; right: 0; top: 147mm; text-align: center; font: 700 11pt var(--f-din); letter-spacing: .42em; padding-left: .42em; color: var(--amber); }
+.cover .line { position: absolute; left: 25mm; right: 25mm; top: 156mm; text-align: center; font: 10.5pt/1.45 var(--f-body); color: #c9cbc6; }
+.cover .cover-shot { position: absolute; left: 22mm; top: 177mm; width: 166mm; box-shadow: 0 2.5mm 7mm rgba(0, 0, 0, .6); }
+.cover .foot { position: absolute; left: 22mm; right: 22mm; bottom: 13mm; display: flex; justify-content: space-between;
+  font: 700 8pt var(--f-din); letter-spacing: .2em; color: var(--muted); border-top: .3mm solid #2e3134; padding-top: 3mm; }
+
+/* ---------------------------------------------------------------- page opener: the console, full bleed */
+.opener { page: full; position: relative; width: 210mm; height: 297mm; overflow: hidden; color: var(--cream);
+  background: linear-gradient(170deg, var(--panel-hi), var(--panel) 40%, var(--panel-lo)); }
+.opener .pg { position: absolute; left: 16mm; top: 14mm; font: 700 8.5pt var(--f-din); letter-spacing: .3em; color: var(--amber); }
+.opener .word { position: absolute; left: 15mm; top: 19mm; font: 700 52pt/1 var(--f-din); letter-spacing: .1em; color: var(--cream); }
+.opener .rule { position: absolute; left: 16mm; top: 42mm; width: 34mm; height: .9mm; background: var(--oxide); }
+.opener .epi { position: absolute; left: 16mm; top: 46.5mm; width: 160mm; font: italic 12pt/1.35 var(--f-body); color: #d6d8d3; }
+.opener .shot { position: absolute; left: 16mm; top: 64mm; width: 178mm; box-shadow: 0 2.5mm 7mm rgba(0, 0, 0, .55); }
+.opener .legend { position: absolute; left: 16mm; top: 159mm; width: 178mm; }
+.opener .legend .lt { font: 700 8pt var(--f-din); letter-spacing: .3em; color: var(--amber); margin-bottom: 1.6mm; }
+.opener .legend .hint { font: 8.4pt var(--f-body); color: #b9bcb7; margin: 0 0 3.4mm; }
+.lg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 4mm; }
+.lg-block { border: .3mm solid #4a4e53; border-radius: 1.6mm; padding: 2.6mm 3mm; min-height: 27mm; background: rgba(0, 0, 0, .22); }
+.lg-block.empty { border-style: dashed; background: none; }
+.lg-head { font: 700 10.5pt var(--f-din); letter-spacing: .12em; color: var(--cream); margin-bottom: 2.4mm; white-space: nowrap; }
+.lg-head .q { float: right; font: 700 6.6pt var(--f-din); color: var(--muted); letter-spacing: .1em; padding-top: 1mm; }
+.lg-cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1mm; }
+.lg-cell { min-height: 14mm; }
+.lg-cell .n { display: inline-block; width: 5.2mm; height: 5.2mm; border-radius: 50%; background: var(--amber); color: var(--ground); font: 700 7.8pt/5.2mm var(--f-din); text-align: center; }
+.lg-cell .c { display: block; font: 700 6.6pt var(--f-din); color: var(--cream); letter-spacing: .06em; margin-top: .9mm; white-space: nowrap; }
+.lg-cell .d { display: block; font: 8pt var(--f-body); color: #e7c48a; margin-top: .4mm; white-space: nowrap; }
+.opener .strip { position: absolute; left: 16mm; right: 16mm; bottom: 10mm; font: 700 7.5pt var(--f-din); letter-spacing: .3em; color: var(--muted);
+  border-top: .3mm solid #3a3d41; padding-top: 2.6mm; }
+
+/* ---------------------------------------------------------------- screenshots (cropped to the tab area) */
+.shot { position: relative; aspect-ratio: 1280 / 628; overflow: hidden; border-radius: 2.2mm; line-height: 0; background: var(--ground); }
+.shot img { position: absolute; left: 0; top: -17.5159%; width: 100%; display: block; }
+.shot svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+figure { margin: 3mm 0 4.5mm; break-inside: avoid; }
+figure.hero { width: 156mm; margin-left: auto; margin-right: auto; }
+figure.hero figcaption { text-align: center; }
+figcaption { font-size: 8.4pt; color: var(--soft); margin-top: 2mm; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4mm 6mm; margin: 3mm 0 3mm; font-size: 9pt; }
+.keys div { display: flex; gap: 2.2mm; align-items: baseline; break-inside: avoid; }
+.keys b.k { flex: none; display: inline-block; width: 5mm; height: 5mm; border-radius: 50%; background: var(--amber); border: .3mm solid var(--ink);
+  color: var(--ink); font: 700 7.5pt/4.4mm var(--f-din); text-align: center; }
+
+/* ---------------------------------------------------------------- one control */
+.blk { display: flex; align-items: baseline; gap: 2.6mm; margin: 6mm 0 .6mm; break-after: avoid; break-inside: avoid; }
+.blk .t { font: 700 12.5pt/1 var(--f-din); letter-spacing: .1em; color: var(--ink); }
+.blk .r { flex: 1; height: .35mm; background: var(--ink); align-self: center; }
+.blk .q { font: 700 7.5pt var(--f-din); color: var(--oxide); letter-spacing: .12em; }
+.ctl { display: grid; grid-template-columns: 60mm 1fr; column-gap: 6mm; padding: 3mm 0 2.2mm; border-bottom: .25mm solid var(--rule); break-inside: avoid; }
+.ctl .id { display: flex; gap: 2.4mm; align-items: center; }
+.ctl .n { flex: none; width: 6.4mm; height: 6.4mm; border-radius: 50%; background: var(--amber); border: .3mm solid var(--ink); color: var(--ink);
+  font: 700 8.8pt/5.8mm var(--f-din); text-align: center; }
+.ctl .cap { font: 700 11pt/1.1 var(--f-din); color: var(--ink); letter-spacing: .08em; white-space: nowrap; }
+.ctl .ico { flex: none; margin-left: auto; width: 11mm; height: 7.5mm; }
+.ctl dl { margin: 2mm 0 0; display: grid; grid-template-columns: 17mm 1fr; row-gap: .5mm; font-size: 8pt; line-height: 1.3; }
+.ctl dt { font: 700 6.6pt/1.65 var(--f-din); letter-spacing: .12em; color: #8a8d90; }
+.ctl dd { margin: 0; color: var(--text); }
+.ctl dd.v { font-weight: 700; color: var(--ink); }
+.ctl .txt p { margin: 0 0 1.5mm; }
+.ctl .txt p.what { font-size: 10pt; }
+.ctl .txt p.more { font-size: 9.2pt; padding-left: 15mm; text-indent: -15mm; }
+.ctl .txt ul { margin: -.5mm 0 1.5mm; padding-left: 4.2mm; }
+.ctl .txt ul li { margin: 0 0 .7mm; }
+.ctl .txt ul.what { font-size: 10pt; }
+.ctl .txt ul.more { font-size: 9.2pt; margin-left: 15mm; }
+.ctl .txt p.more .tag { display: inline-block; width: 15mm; text-indent: 0; font: 700 6.8pt var(--f-din); letter-spacing: .12em; color: var(--oxide); }
+
+.ctl.ref { padding: 2mm 0 1.6mm; }
+.ctl.ref .txt p { font-size: 9.2pt; color: var(--soft); margin: .6mm 0 0; }
+.ctl.ref .txt strong { color: var(--ink); }
+.ctl.ref .txt a { color: var(--oxide); text-decoration: underline; text-decoration-thickness: .2mm; }
+
+/* ---------------------------------------------------------------- tables */
+table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 9.2pt; line-height: 1.4; }
+th { background: var(--panel); color: var(--cream); font: 700 7.2pt var(--f-din); letter-spacing: .12em; text-transform: uppercase; text-align: left; padding: 1.7mm 2.4mm; }
+th:first-child { border-radius: 1mm 0 0 0; } th:last-child { border-radius: 0 1mm 0 0; }
+td { padding: 1.7mm 2.4mm; vertical-align: top; border-bottom: .25mm solid var(--rule); }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+table.whole { break-inside: avoid; }
+tbody tr:nth-child(even) td { background: var(--zebra); }
+td:first-child { color: var(--ink); font-weight: 500; }
+td.cap { font: 700 8.8pt var(--f-din); letter-spacing: .08em; white-space: nowrap; color: var(--ink); }
+td.num { text-align: right; width: 18mm; }
+td.no { font: 700 8pt var(--f-din); color: var(--oxide); white-space: nowrap; letter-spacing: .06em; }
+td .sub { font-size: 8pt; color: var(--soft); }
+table.ql td.no { width: 20mm; }
+.cols2 { break-inside: avoid; display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; }
+.cols2 table { margin-top: 0; font-size: 8.6pt; }
+table.programs { font-size: 8.4pt; line-height: 1.35; }
+table.programs td { padding: 1.4mm 1.8mm; }
+table.programs td.no { width: 7mm; }
+table.programs td.name { width: 33mm; font-weight: 700; color: var(--ink); }
+table.programs td.name .pack { display: block; font: 700 6.4pt var(--f-din); letter-spacing: .1em; color: #8a8d90; text-transform: uppercase; margin-top: .3mm; }
+table.programs .mode { font: 700 8pt var(--f-din); letter-spacing: .05em; color: var(--ink); }
+table.programs .mode.off { color: #a5a7a9; text-decoration: line-through; }
+table.programs td.chips { width: 31mm; line-height: 1.05; }
+table.programs td.chips i { display: inline-block; font: normal 700 5.9pt/1 var(--f-din); letter-spacing: .06em; color: var(--cream); background: var(--panel);
+  border-radius: .7mm; padding: .55mm .8mm .4mm; margin: 0 .5mm .6mm 0; }
+
+/* ---------------------------------------------------------------- notes, steps, contents */
+.note { border-left: 1.1mm solid var(--oxide); background: #fff; border-radius: 0 1.6mm 1.6mm 0; padding: 3mm 4mm 1.2mm; margin: 4mm 0 5mm;
+  break-inside: avoid; box-shadow: 0 .3mm 1mm rgba(29, 31, 34, .12); }
+.note .nt { font: 700 7.6pt var(--f-din); letter-spacing: .16em; color: var(--oxide); margin-bottom: 1.4mm; text-transform: uppercase; }
+.note p { font-size: 9.3pt; }
+.note ul, .note ol { font-size: 9.3pt; }
+.steps ol { counter-reset: none; padding-left: 7mm; }
+.steps ol li { padding-left: 1mm; }
+.toc { margin-top: 2mm; }
+.toc a { display: flex; align-items: baseline; gap: 2.5mm; padding: 1.9mm 0; border-bottom: .25mm solid var(--rule); break-inside: avoid; }
+.toc .t { font: 700 9.8pt var(--f-din); color: var(--ink); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.toc .t .cn { display: inline-block; width: 8mm; color: var(--oxide); }
+.toc a.pg .t { padding-left: 8mm; color: #3f6a7d; }
+.toc .w { font-size: 9pt; color: var(--soft); }
+.toc .dots { flex: 1; border-bottom: .3mm dotted #b6b4ad; transform: translateY(-.9mm); min-width: 6mm; }
+.toc .p { font: 700 9.8pt var(--f-din); color: var(--oxide); min-width: 6mm; text-align: right; }
+
+/* ---------------------------------------------------------------- signal path */
+.signal { margin: 4mm 0 2mm; break-inside: avoid; }
+.signal svg { width: 100%; display: block; }
+.sig-key { display: flex; flex-wrap: wrap; gap: 1.5mm 5mm; font: 700 7.4pt var(--f-din); letter-spacing: .12em; color: var(--ink); margin: 2mm 0 5mm; }
+.sig-key span { display: inline-flex; align-items: center; gap: 1.5mm; }
+.sig-key i { display: inline-block; width: 6mm; height: 3mm; border-radius: .8mm; }
+.sig-key i.x2 { width: auto; height: auto; background: var(--ink); color: var(--amber); font: normal 700 6.6pt var(--f-din); padding: .3mm 1.4mm; border-radius: 2mm; }
+.sig-key span.plain { font: 8.4pt var(--f-body); letter-spacing: 0; color: var(--text); }
