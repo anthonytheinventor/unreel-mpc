@@ -45,7 +45,7 @@ for each case and compares the port with it.
   tape and random stages are). The 13 programs in NR8, STN or V1 are skipped.
 - The first 0.1 s is left out of the pass figure: the start-up ramps (Dry/Wet in the first block,
   the 50 ms balance ramps) happen 41 samples earlier relative to the signal in UNREEL, which pads
-  its output to a constant 41 samples of latency.
+  its output to a constant latency (41 samples at 2x with Min Phase; see `constantLatency`).
 - The worn loss case's floor is -81 dB: the 76 Hz head-bump filter, in float, amplifies its own
   rounding, in upstream as in the port.
 

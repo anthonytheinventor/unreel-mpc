@@ -5,7 +5,7 @@
 
 Reads   skins/ (the shipped skin) and build/params.json (run tools/build.py first)
 Writes  docs/images/banner.png      the title banner: the deck plate and a tag line
-        docs/images/deck.png, motion.png, loss.png, console.png   each page at its defaults
+        docs/images/deck.png, motion.png, loss.png, console.png, back.png   each page at its defaults
         docs/images/deck.gif        the DECK page with the reels turning and the meters moving
 """
 import math

@@ -8,9 +8,9 @@ cases. Nothing here ships in the plugin.
 |---|---|
 | `build_reference.sh <work dir>` | Clones upstream at 604372e with its submodules, applies `apply_patches.py`, builds `ChowTapeModel_RenderHarness` (Linux, CMake, Ninja) and prints its path |
 | `apply_patches.py` | Reference-build-only patches: fixed `juce::Random` seeds when `CHOWTAPE_TEST_SEED` is set, the update check compiled out, the harness added to the build |
-| `RenderHarness.cpp`, `CMakeLists.txt` | The harness: `--list` (parameters, programs, latency), `--render` (raw stereo float32 in and out, fixed block size) and `--os-coeffs` (the 2x filter coefficients: Min Phase for the hysteresis and compressor stages, which `src/oversampler2x.h` uses, and Linear Phase, which `src/oversampler2x_fir.h` uses) |
+| `RenderHarness.cpp`, `CMakeLists.txt` | The harness: `--list` (parameters, programs, latency), `--render` (raw stereo float32 in and out, fixed block size) and `--os-coeffs` (the 2x filter coefficients: Min Phase for the hysteresis and compressor stages, which `src/oversampler2x.h` uses, and Linear Phase, which `src/oversampler2x_fir.h` uses; for 4x, the second stage's designs and the 4x latencies) |
 | `gen_signals.py <dir>` | The test signals (sines, a sweep, noise, drum bursts, an impulse, a burst then silence) |
-| `render_reference.py <harness> <signals> <out>` | The reference set: upstream's 94 programs, parameter defaults, each stage alone, the tape stage with Linear Phase oversampling, the dry path, gains, mid/side, half-wet cases; writes `manifest.json` and a latency log per render |
+| `render_reference.py <harness> <signals> <out>` | The reference set: upstream's 94 programs, parameter defaults, each stage alone, the tape stage with Linear Phase and with 4x oversampling (`os_factor` 2), the dry path, gains, mid/side, half-wet cases; writes `manifest.json` and a latency log per render; `--only PREFIX ...` renders just those cases and adds them to the manifest |
 
 On Ubuntu 24.04 with GCC 13, JUCE at upstream's pin needs `<utility>` and `<cstdint>` forced in
 (`build_reference.sh` does this through `CXXFLAGS`).

@@ -35,7 +35,7 @@ original plugin, stage by stage.
 **What's modeled**
 
 - **magnetic hysteresis**: the Jiles-Atherton model of tape magnetization, with four solvers
-  (**RK2**, **RK4**, **NR4** and the neural **STN**), oversampled 2x
+  (**RK2**, **RK4**, **NR4** and the neural **STN**), oversampled 2x or 4x
 - **Drive**, **Saturation** and **Bias**, the record-side controls of that model
 - **playback head loss**: tape speed in ips, head spacing, tape thickness, gap width, the head bump
   and **Azimuth**
@@ -50,7 +50,8 @@ original plugin, stage by stage.
 
 - **tempo sync** for wow and flutter: note lengths for flutter, bars for wow, triplets on both,
   following the project's tempo and time signature, or **Tape** to lock them to the motor speed
-- **Min Phase** or **Linear Phase** oversampling, with the latency reported to the MPC
+- **2x** or **4x** oversampling with **Min Phase** or **Linear Phase** filters, switched on the
+  machine's back panel, with the latency reported to the MPC
 - a constant latency, so the dry and wet paths stay aligned however the stages switch
 - reels that turn and VU meters that follow the signal
 - 93 programs: upstream's presets, plus Init
@@ -61,7 +62,8 @@ original plugin, stage by stage.
 
 ## On the screen
 
-Four pages, each two rows of two blocks. Each block is one bank of four Q-Links.
+Four front pages, each two rows of two blocks, and the machine's back panel. Each block is one bank
+of four Q-Links.
 
 <p align="center">
   <img src="docs/images/deck.png" alt="DECK page" width="425">
@@ -73,13 +75,17 @@ Four pages, each two rows of two blocks. Each block is one bank of four Q-Links.
   &nbsp;
   <img src="docs/images/console.png" alt="CONSOLE page" width="425">
 </p>
+<p align="center">
+  <img src="docs/images/back.png" alt="BACK page" width="860">
+</p>
 
 | Page | Blocks |
 |---|---|
 | **DECK** | **Record** Input · Drive · Saturation · Bias &nbsp;·&nbsp; **Repro** Wow · Flutter · Dry/Wet · Output &nbsp;·&nbsp; the **Mode** keys (RK2, RK4, NR4, STN) and a lamp key for every stage |
 | **MOTION** | **Flutter** Depth · Rate &nbsp;·&nbsp; **Wow** Depth · Rate · Variance · Drift &nbsp;·&nbsp; **Chew** Depth · Frequency · Variance &nbsp;·&nbsp; **Sync** Flutter · Wow |
 | **LOSS** | **Head Loss** Speed · Gap · Azimuth &nbsp;·&nbsp; **Tape Contact** Spacing · Thickness &nbsp;·&nbsp; **Degrade** Depth · Amount · Variance · Envelope · 0.1x |
-| **CONSOLE** | **Input Filters** Low Cut · High Cut · Makeup &nbsp;·&nbsp; **Tone** Bass · Treble · Transition &nbsp;·&nbsp; **Compressor** Amount · Attack · Release &nbsp;·&nbsp; **Stereo** Mid/Side · Balance · Makeup · Lin Phase |
+| **CONSOLE** | **Input Filters** Low Cut · High Cut · Makeup &nbsp;·&nbsp; **Tone** Bass · Treble · Transition &nbsp;·&nbsp; **Compressor** Amount · Attack · Release &nbsp;·&nbsp; **Stereo** Mid/Side · Balance · Makeup |
+| **BACK** | **Oversampling** Filter (Min Phase / Linear Phase) · Rate (2x / 4x), two toggle switches on Q-Links 5 and 6, beside the rating plate and the machine's connectors |
 
 A stage that is switched off dims its knobs. The playback head on the LOSS page leans with Azimuth.
 
@@ -135,12 +141,20 @@ The [user manual](manual/UNREEL-Manual.pdf) covers every page, control and progr
 - Upstream's hysteresis runs in double precision. UNREEL runs it in float, with the two channels
   side by side in the processor's vector unit. Its output stays within 3 dB of upstream's own noise
   floor (upstream itself differs by about -73 dB when its input moves by one part in 2<sup>23</sup>).
-- Latency is 41 samples (0.9 ms at 44.1 kHz) with Min Phase and 86 samples (2.0 ms) with Linear
-  Phase. The MPC hears of a change half a second after the switch settles.
+- Latency at 44.1 kHz:
+
+  | | Min Phase | Linear Phase |
+  |---|---|---|
+  | **2x** | 41 samples (0.9 ms) | 86 samples (2.0 ms) |
+  | **4x** | 42 samples (1.0 ms) | 97 samples (2.2 ms) |
+
+  The MPC hears of a change half a second after a switch settles.
+- 4x runs upstream's own design: two 2x stages in a row, the second with gentler filters. It
+  roughly doubles the cost of the tape stage, and it is off unless you turn it on.
 - Every stage runs on a fixed internal control block of 64 samples, so the sound is the same at
   every MPC buffer size.
 - On a first-generation MPC (One+), one instance uses about 8 % of a core at the Default program
-  and about 13 % with every stage on in NR4. RK2 costs the least; NR4 is the default because the
+  and about 13 % with every stage on in NR4. At 4x those become about 13 % and 18 %. RK2 costs the least; NR4 is the default because the
   presets were made with it.
 - Two deliberate changes from upstream: the hysteresis resets when its state runs away (upstream
   blows up with a hot input and Bias at 100 %), and Degrade's envelope starts with the right time
@@ -148,7 +162,7 @@ The [user manual](manual/UNREEL-Manual.pdf) covers every page, control and progr
 - Upstream's tempo sync makes notes four times too short. UNREEL uses true note lengths.
 - With wow or flutter on, Dry/Wet below 100 % combs, as in upstream: the wet path carries the wow
   and flutter delay and the dry path doesn't.
-- Upstream's mix groups, oversampling factor menus and scope are left out.
+- Upstream's 1x, 8x and 16x oversampling, its mix groups and its scope are left out.
 
 </details>
 
