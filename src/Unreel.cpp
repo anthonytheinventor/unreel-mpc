@@ -704,7 +704,8 @@ protected:
             }
             // The Oversampling and OS Factor switches change the latency: the host is told once the new figure has
             // held for half a second and nothing is being turned (CHIMERA's and VHS Vibes' pattern)
-            const int wantLatency = constantLatency(sampleRate_, on(kOsMode), on(kOsFactor));
+            // (read from the stored values, never through knob(): its cache belongs to the audio thread)
+            const int wantLatency = constantLatency(sampleRate_, getNormalised(kOsMode) >= 0.5f, getNormalised(kOsFactor) >= 0.5f);
             if (wantLatency != latCandidate) { latCandidate = wantLatency; latStable = 0; }
             else if (latStable < kLatencySteady) ++latStable;
             if (latStable >= kLatencySteady && knobLooks == 0 && speaking()

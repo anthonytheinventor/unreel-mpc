@@ -101,11 +101,11 @@ struct HalfBandFIR {
             o = o == kLen - 1 ? 0 : o + 1;
             const int w = o + kLen - 1;
             const int w2 = w >= kLen ? w - kLen : w + kLen;
-            old[2 * w] = old[2 * w2] = x[0];
-            old[2 * w + 1] = old[2 * w2 + 1] = x[1];
+            __builtin_memcpy(old + 2 * w, &x, 8);           // the pair as one store (left, right)
+            __builtin_memcpy(old + 2 * w2, &x, 8);
             r = r == 0 ? kLen - 1 : r - 1;
-            recent[2 * r] = recent[2 * (r + kLen)] = x[0];
-            recent[2 * r + 1] = recent[2 * (r + kLen) + 1] = x[1];
+            __builtin_memcpy(recent + 2 * r, &x, 8);
+            __builtin_memcpy(recent + 2 * (r + kLen), &x, 8);
         }
         // sum over j < kPairs of (s[j] + s[kLen - 1 - j]) * c[j]; two taps per step, the halves added at the end
         template <int kPairs>

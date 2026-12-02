@@ -169,16 +169,33 @@ struct Hysteresis {
 
     // HysteresisProcessing::cook in double, then rounded to float. width here is 1 - the Bias knob,
     // as HysteresisProcessor passes it.
+    // While Drive, Saturation and Bias ramp, the tape stage cooks every oversampled sample, and
+    // usually only one of them moves: the parts that depend only on Saturation and Drive (three
+    // divides) or only on Bias (a square root) are kept from the last cook when their inputs are the
+    // same, and give the same numbers.
+    double memoSat = std::nan(""), memoDrive = std::nan(""), memoWidth = std::nan("");
+    double memoMs = 0.0, memoA = 1.0, memoMsOa = 0.0, memoInvA = 1.0, memoC = 0.0;
+
     void cook(double drive, double width, double sat)
     {
-        const double M_s = 0.5 + 1.5 * (1.0 - sat);
-        const double a = M_s / (0.01 + 6.0 * drive);
-        const double c = std::sqrt(1.0f - width) - 0.01;
+        if (sat != memoSat || drive != memoDrive) {
+            memoMs = 0.5 + 1.5 * (1.0 - sat);
+            memoA = memoMs / (0.01 + 6.0 * drive);
+            memoMsOa = memoMs / memoA;
+            memoInvA = 1.0 / memoA;
+            memoSat = sat;
+            memoDrive = drive;
+        }
+        if (width != memoWidth) {
+            memoC = std::sqrt(1.0f - width) - 0.01;
+            memoWidth = width;
+        }
+        const double M_s = memoMs, a = memoA, c = memoC;
         const double alpha = 1.6e-3, k = 0.47875;
-        const double M_s_oa = M_s / a, M_s_oa_tc = c * M_s_oa, M_s_oa_tc_talpha = alpha * M_s_oa_tc;
+        const double M_s_oa = memoMsOa, M_s_oa_tc = c * M_s_oa, M_s_oa_tc_talpha = alpha * M_s_oa_tc;
         const double M_s_oaSq_tc_talpha = M_s_oa_tc_talpha / a;
         p.M_s = splat((float)M_s);
-        p.inv_a = splat((float)(1.0 / a));
+        p.inv_a = splat((float)memoInvA);
         p.k = splat((float)k);
         p.nc = splat((float)(1.0 - c));
         p.M_s_oa_tc = splat((float)M_s_oa_tc);
