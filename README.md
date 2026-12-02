@@ -4,7 +4,6 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/MPC-standalone-EEEDE6?style=for-the-badge&labelColor=161719" alt="MPC standalone">
-  <img src="https://img.shields.io/badge/MPC_Sample-Knob_FX-EEEDE6?style=for-the-badge&labelColor=161719" alt="MPC Sample Knob FX">
   <img src="https://img.shields.io/badge/MPC_OS-3.10.1+-EEEDE6?style=for-the-badge&labelColor=161719" alt="MPC OS 3.10.1+">
   <img src="https://img.shields.io/badge/format-VST2_effect-FFB23E?style=for-the-badge&labelColor=161719" alt="VST2 effect">
   <img src="https://img.shields.io/badge/license-GPL--3.0-B5522D?style=for-the-badge&labelColor=161719" alt="GPL-3.0 license">
@@ -55,7 +54,6 @@ original plugin, stage by stage.
 - a constant latency, so the dry and wet paths stay aligned however the stages switch
 - reels that turn and VU meters that follow the signal
 - 93 programs: upstream's presets, plus Init
-- the six most-played controls on the MPC Sample's knobs
 
 </td>
 </tr>
@@ -102,13 +100,6 @@ The **SYNC** block on MOTION sets the wow and flutter rates for you.
 A synced rate follows tempo and time signature changes, and stays synced when you save the project.
 Turning the Rate knob or picking a program sets the menu back to Free.
 
-### On the MPC Sample
-
-| Knob | 1 | 2 | 3 |
-|---|---|---|---|
-| **Knob** | Drive | Sat | Bias |
-| **SHIFT + Knob** | Wow | Flutter | Mix |
-
 ## Programs
 
 92 of CHOW Tape Model's presets, in the original order, plus **Init** at the end. **Default**
@@ -134,10 +125,6 @@ Presets made for upstream's NR8 solver play with NR4. The two presets made for u
    Enhancements** and **External Plugin Support** turned on.
 3. Restart the MPC, then load UNREEL into an insert effect slot. It is listed under **External
    Plugins**.
-
-**On an MPC Sample** (firmware 1.4.0 or later): turn on **MIDI Config > Dev Enhancements (Beta) >
-Custom Plug-In Support**, enter **SD Card Access** mode, and copy the same folder into `VST2 Plugins`
-on the microSD card. UNREEL appears as a Knob FX at the bottom of the FX Select list.
 
 <details>
 <summary><b>Under the hood</b></summary>
