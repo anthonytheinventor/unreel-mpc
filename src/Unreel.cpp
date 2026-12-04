@@ -53,6 +53,10 @@
 #include <limits>
 #include <mutex>
 #include <thread>
+#if defined(__linux__)
+#include <pthread.h>
+#include <sched.h>
+#endif
 #include <string>
 
 namespace {
@@ -543,6 +547,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     static constexpr float kStepsPerSecondAt15 = 1.5f;   // spoke steps per second at 15 ips
     static constexpr float kMeterTau = 0.1f;             // seconds, on the mean square
     static constexpr int kLatencySteady = 10;            // looks (0.5 s) a new latency holds before the host is told
+    static constexpr int kWarmUpLooks = 20;              // looks (1 s) after a resume before the helper calls the host
 
     void startNotifier()
     {
@@ -639,7 +644,18 @@ protected:
 
     void notifierMain()
     {
+        // The helper thread runs at the normal (non-real-time) priority, whatever thread created it
+        // (CHIMERA MPC 1.0.1's Gen 2 safeguards: normal priority, a quiet first second, latency set
+        // in prepare)
+#if defined(__linux__)
+        {
+            sched_param sp{};
+            sp.sched_priority = 0;
+            pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp);
+        }
+#endif
         auto speaking = [this] { return started_.load() && !suspended_.load(); };
+        int warm = 0;                                     // looks since the host last resumed the plugin
         int knobLooks = 0;
         bool unshown = false;
         int latCandidate = -1, latStable = 0;
@@ -650,7 +666,8 @@ protected:
                 std::unique_lock<std::mutex> lock(quitMutex_);
                 if (quitCv_.wait_for(lock, std::chrono::milliseconds(50), [this] { return quit_.load(); })) break;
             }
-            if (!speaking()) continue;
+            if (!speaking()) { warm = 0; continue; }
+            if (warm < kWarmUpLooks) { ++warm; continue; }   // a quiet first second: no host calls yet
             if (redrawDue_.exchange(false, std::memory_order_relaxed)) unshown = true;   // a load: redraw it all
             if (knobMoved_.exchange(false, std::memory_order_relaxed)) knobLooks = 4;
             else if (knobLooks > 0) --knobLooks;
@@ -668,7 +685,9 @@ protected:
                 if (unshown || knobLooks > 0 || !speaking()) unshown = true;
                 else notifyHostParameterChanged(kVisReel + k);
             }
-            if (unshown && speaking()) {
+            // nothing goes to the host while a setting moves (and 0.2 s after): the MPC's Q-Link screen
+            // can lock up when reports come in during a knob sweep (CHIMERA MPC's notes)
+            if (unshown && knobLooks == 0 && speaking()) {
                 unshown = false;
                 requestDisplayUpdate();
             }
