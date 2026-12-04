@@ -685,9 +685,7 @@ protected:
                 if (unshown || knobLooks > 0 || !speaking()) unshown = true;
                 else notifyHostParameterChanged(kVisReel + k);
             }
-            // nothing goes to the host while a setting moves (and 0.2 s after): the MPC's Q-Link screen
-            // can lock up when reports come in during a knob sweep (CHIMERA MPC's notes)
-            if (unshown && knobLooks == 0 && speaking()) {
+            if (unshown && speaking()) {
                 unshown = false;
                 requestDisplayUpdate();
             }
