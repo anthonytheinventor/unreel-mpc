@@ -162,6 +162,12 @@ public:
         // Program 0 is upstream's Default preset, which upstream loads into every new instance; so
         // does UNREEL. "Init" (the declared defaults) is last.
 #include "programs.inc"
+        // The MPC shows a parameter's value text and never its separate unit label, so the unit goes
+        // into the text (formatValue) and the label is cleared, so no host shows it twice (VHS Vibes')
+        for (int i = 0; i < kNumParams; ++i) {
+            units_[i] = params_[(size_t)i].unit;
+            params_[(size_t)i].unit.clear();
+        }
         setProgram(0);
         stateLoadPending_.store(false);   // nothing has run yet, so the program needs no reset
 
@@ -287,6 +293,15 @@ public:
     // engraved scales; Bass and Treble read -10.0 to +10.0; Dry/Wet and Balance read percent. Only the text
     // changes: the stored values are upstream's.
     bool formatValue(int index, float plainValue, std::string& out) override
+    {
+        if (index < 0 || index >= kNumParams) return false;
+        if (!formatNumber(index, plainValue, out)) out = param(index).display(plainValue);
+        if (!units_[index].empty()) out += " " + units_[index];
+        return true;
+    }
+    std::string units_[kNumParams];   // each parameter's unit, shown in its value text
+
+    bool formatNumber(int index, float plainValue, std::string& out)
     {
         char buf[32];
         switch (index) {
