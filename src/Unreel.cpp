@@ -29,6 +29,9 @@
 //
 // Parameter 0 ("outgain") is toggled by the MPC every time it prepares the plugin, so it is the
 // harmless output level. It is read only inside process().
+//
+// Idle parking: with exact silence in, stages that have settled are left out and only what moves by
+// itself is moved, so the output and every state stay the same to the bit (see "idle parking").
 
 #include "mpc_plugin.h"
 
@@ -264,6 +267,11 @@ public:
         dryWet_ = lastDryWet_ = get(kDryWet) / 100.0f;
         latency_ = constantLatency(sr, on(kOsMode), on(kOsFactor));
         ctrlPos_ = 0;
+        clearRest();
+        clearRestWaits();
+        zeroRun_ = 0;
+        wowZeros_ = co::WowFlutter::kDelaySize;   // the delay was just cleared to +0
+        tapeLastZero_ = false;
         // have the screen drawn again once the next block has run, so the knobs show the new values
         clearMeters();
         tellHost_.store(true);
@@ -305,6 +313,9 @@ public:
                 // and mute the track: it counts as silence
                 x[i] = co::F2{std::isfinite(l) ? l : 0.0f, std::isfinite(r) ? r : 0.0f};
             }
+            // Idle parking: is every frame of the piece +0? Looked at in full only when the last one is.
+            segZero_ = parkEnabled_ && co::isPlusZero(x[n - 1]) && co::allPlusZero(x, 2 * n);
+            zeroRun_ = segZero_ ? std::min(zeroRun_ + n, kZeroRunMax) : 0;
             processSegment(x, n);
             if (loadPhase_ != 0)
                 for (int i = 0; i < n; ++i) {
@@ -406,6 +417,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         if (!(n == knobNorm_[index])) {   // the first read too (knobNorm_ starts as NaN)
             knobNorm_[index] = n;
             knobPlain_[index] = param(index).toPlain(n);
+            ++knobEpoch_;                 // idle parking: every stage is checked again
         }
         return knobPlain_[index];
     }
@@ -479,6 +491,7 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         dryWetInc_ = (dryWet_ - lastDryWet_) / (float)co::kControlBlock;
         dryWetRamp_ = dryWet_ != lastDryWet_;
         lastDryWet_ = dryWet_;
+        updateRest();
     }
 
     void endControlBlock()
@@ -496,18 +509,24 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         co::F2 dry[co::kControlBlock];
         for (int i = 0; i < n; ++i) dry[i] = x[i];
 
-        inGain_.process(x, n, ctrlPos_);
-        for (int i = 0; i < n; ++i) blockSqIn_ += x[i][0] * x[i][0] + x[i][1] * x[i][1];
-        inputFilters_.process(x, n, ctrlPos_);
-        midSide_.processInput(x, n);
-        tone_.in.process(x, n);
-        comp_.process(x, n);
-        tape_.process(x, n);
-        tone_.out.process(x, n);
-        chew_.process(x, n);
-        degrade_.process(x, n, ctrlPos_);
-        wow_.process(x, n, ctrlPos_);
-        loss_.process(x, n, ctrlPos_);
+        if (!segZero_) {   // the usual case: every stage runs, as it always did
+            clearRest();
+            wowZeros_ = wow_.active ? 0 : std::min(wowZeros_ + n, kWowZerosMax);   // bypassed, it pushes +0
+            inGain_.process(x, n, ctrlPos_);
+            for (int i = 0; i < n; ++i) blockSqIn_ += x[i][0] * x[i][0] + x[i][1] * x[i][1];
+            inputFilters_.process(x, n, ctrlPos_);
+            midSide_.processInput(x, n);
+            tone_.in.process(x, n);
+            comp_.process(x, n);
+            tape_.process(x, n);
+            tone_.out.process(x, n);
+            chew_.process(x, n);
+            degrade_.process(x, n, ctrlPos_);
+            wow_.process(x, n, ctrlPos_);
+            loss_.process(x, n, ctrlPos_);
+        } else if (processParked(x, n)) {
+            return;   // the whole chain at rest: x holds +0, which is what it gives
+        }
 
         for (int i = 0; i < n; ++i) {
             // the pad, faded across the block when it changes
@@ -551,6 +570,84 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         for (int i = 0; i < n; ++i) blockSqOut_ += x[i][0] * x[i][0] + x[i][1] * x[i][1];
     }
 
+    // A piece whose input is all +0 (see "idle parking"). Returns true when the whole chain was at rest:
+    // x then holds +0 and the rest of processSegment is left out too.
+    bool processParked(co::F2* x, int n)
+    {
+        // z says every frame in x is +0 at this point of the chain. A stage at rest is left out while z
+        // holds (moving only what moves by itself); a stage that runs may change, so it is checked again
+        // at the next control block. The input gain (never below 0) leaves +0 at +0, and +0 adds +0 to
+        // the meter.
+        bool z = true;
+        if (z && rest_[kPkIfilt]) parked(kPkIfilt, n);
+        else {
+            if (inputFilters_.active) { rest_[kPkIfilt] = false; z = false; }
+            inputFilters_.process(x, n, ctrlPos_);
+        }
+        if (z && rest_[kPkMsIn]) parked(kPkMsIn, n);
+        else {
+            midSide_.processInput(x, n);   // +0 stays +0 unless mid/side is on
+            if (midSide_.curMS) z = false;
+        }
+        if (z && rest_[kPkToneIn]) parked(kPkToneIn, n);
+        else { rest_[kPkToneIn] = false; z = false; tone_.in.process(x, n); }
+        if (z && rest_[kPkComp]) { comp_.restSkip(n); parked(kPkComp, n); }
+        else {
+            if (comp_.active) { rest_[kPkComp] = false; z = false; }
+            comp_.process(x, n);
+        }
+        if (z && rest_[kPkTapeFull]) parked(kPkTapeFull, n);
+        else if (z && rest_[kPkTapeDown]) {
+            tape_.processRestDown(x, n, ctrlPos_);
+            tapeLastZero_ = co::isPlusZero(x[n - 1]);
+            z = false;
+            parked(kPkTapeDown, n);
+        } else if (z && rest_[kPkTapeFront]) {
+            tape_.processRestFront(x, n, tapeRestY_);
+            z = false;
+            parked(kPkTapeFront, n);
+        } else {
+            if (tape_.active) { rest_[kPkTapeFront] = rest_[kPkTapeDown] = rest_[kPkTapeFull] = false; z = false; }
+            tape_.process(x, n);
+        }
+        if (z && rest_[kPkToneOut]) parked(kPkToneOut, n);
+        else { rest_[kPkToneOut] = false; z = false; tone_.out.process(x, n); }
+        if (z && rest_[kPkChew]) { chew_.restSkip(n); parked(kPkChew, n); }
+        else {
+            if (chew_.active) { rest_[kPkChew] = false; z = false; }
+            chew_.process(x, n);
+        }
+        if (z && rest_[kPkDegrade]) { degrade_.restSkip(n); parked(kPkDegrade, n); }
+        else {
+            if (degrade_.active) { rest_[kPkDegrade] = false; z = false; }
+            degrade_.process(x, n, ctrlPos_);
+        }
+        if (z && rest_[kPkWow]) {
+            wow_.restSkip(n, ctrlPos_);
+            wowZeros_ = std::min(wowZeros_ + n, kWowZerosMax);
+            parked(kPkWow, n);
+        } else {
+            // bypassed, the stage pushes +0 whatever comes in
+            wowZeros_ = !wow_.active || z ? std::min(wowZeros_ + n, kWowZerosMax) : 0;
+            if (wow_.active) { rest_[kPkWow] = false; z = false; }
+            wow_.process(x, n, ctrlPos_);
+        }
+        if (z && rest_[kPkLoss]) { loss_.restSkip(n); parked(kPkLoss, n); }
+        else {
+            if (loss_.isActive) { rest_[kPkLoss] = false; z = false; }
+            loss_.process(x, n, ctrlPos_);
+        }
+        if (z && rest_[kPkOut]) {   // x holds +0, which is what the rest of the chain gives at rest
+            padDelay_.w = (padDelay_.w + n) & 127;
+            dryDelay_.w = (dryDelay_.w + n) & 127;
+            inputFilters_.restMakeupSkip(n);
+            parked(kPkOut, n);
+            return true;
+        }
+        rest_[kPkOut] = false;
+        return false;
+    }
+
     // GainProcessor: a ramp across one block whenever the gain changes
     struct GainStage {
         float cur = 1.0f, old = 0.0f, start = 1.0f, inc = 0.0f;
@@ -577,6 +674,114 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
                 for (int i = 0; i < n; ++i) x[i] = x[i] * cur;
         }
     };
+
+    // ----- idle parking ----------------------------------------------------------------------------
+    // With silence in, every stage still computes. A stage "at rest" is one where +0 in gives +0 out
+    // (the tape's front: a fixed value out) and leaves every state as it is, apart from what moves by
+    // itself (random generators, the wow and flutter phases and drift, ramps the stage starts itself,
+    // ring positions, counters). While its input is +0 (z in processSegment) such a stage is left out
+    // and only those things are moved, the same way process () moves them, so its state is the same to
+    // the bit as if it had run, and so is the output: the moment anything else comes in, it simply runs
+    // again from there. Rest is checked at the start of a control block, after the knobs are read, for
+    // each stage in the chain's order once every stage before it is at rest and the input has been +0
+    // for a block; it holds until the stage runs (a frame that is not +0 reaches it) or a knob moves (any
+    // parameter the audio reads; checked here with knobEpoch_). A reset clears it. Which checks prove
+    // what is written beside each stage's restFlags () and restState ().
+    // The tape's remanence keeps its DC blocker moving by about 1e-9 forever, so with the tape on, the
+    // stages after it run on that: the saving there is the tape's front and the stages before it.
+    enum ParkStage
+    {
+        kPkIfilt, kPkMsIn, kPkToneIn, kPkComp, kPkTapeFront, kPkTapeDown, kPkTapeFull, kPkToneOut, kPkChew,
+        kPkDegrade, kPkWow, kPkLoss, kPkOut, kPkCount
+    };
+    static constexpr int kZeroRunMax = 1 << 20, kWowZerosMax = 1 << 20;
+    bool parkEnabled_ = true;        // tests turn it off to compare
+    bool rest_[kPkCount] = {};
+    bool segZero_ = false;           // every input frame of the piece being processed is +0
+    bool tapeLastZero_ = false;      // the tape's down side was at rest and its last output was +0
+    unsigned knobEpoch_ = 0, restEpoch_ = 0;
+    // A stage whose state did not pass is looked at again after a wait that doubles, up to kRestWaitMax
+    // control blocks (45 ms), so a stage that settles late costs little meanwhile; any frame that is not
+    // +0, and any knob, starts the waits over.
+    static constexpr int kRestWaitMax = 31;
+    int restWait_[kPkCount] = {}, restBackoff_[kPkCount] = {};
+    bool restWaiting_ = false;
+    int zeroRun_ = 0;                // input frames that were +0, up to now
+    int wowZeros_ = 0;               // +0 frames pushed into the wow delay since anything else
+    co::F2 tapeRestY_ = co::splat(0.0f);   // the solver's output at rest
+#ifdef UNREEL_PARK_STATS
+    long long parkFrames_[kPkCount] = {};
+    void parked(int k, int n) { parkFrames_[k] += n; }
+#else
+    void parked(int, int) {}
+#endif
+
+    void clearRest()
+    {
+        for (bool& r : rest_) r = false;
+    }
+    void clearRestWaits()
+    {
+        for (int k = 0; k < kPkCount; ++k) restWait_[k] = restBackoff_[k] = 0;
+        restWaiting_ = false;
+    }
+
+    // At the start of a control block, after the stages have read the knobs
+    void updateRest()
+    {
+        if (restEpoch_ != knobEpoch_) {
+            restEpoch_ = knobEpoch_;
+            clearRest();
+            clearRestWaits();
+        }
+        // Look only once the input has been +0 for a block. Without a look the flags still hold: what
+        // they test changes only with a knob, and the counters they test only drop when a frame that
+        // is not +0 comes in, which then runs the stages and clears them.
+        if (!parkEnabled_ || zeroRun_ < co::kControlBlock) {
+            if (restWaiting_) clearRestWaits();
+            return;
+        }
+        bool chain = true;   // every stage before is at rest (a stage further on is not looked at before)
+        auto stage = [&](int k, bool flags, auto state) {
+            if (chain && flags) {
+                if (!rest_[k]) {
+                    if (restWait_[k] > 0) {
+                        --restWait_[k];
+                    } else if (state()) {
+                        rest_[k] = true;
+                        restBackoff_[k] = 0;
+                    } else {
+                        restBackoff_[k] = std::min(2 * restBackoff_[k] + 1, kRestWaitMax);
+                        restWait_[k] = restBackoff_[k];
+                        restWaiting_ = true;
+                    }
+                }
+            } else {
+                rest_[k] = false;
+            }
+            chain = rest_[k];
+        };
+        stage(kPkIfilt, inputFilters_.restFlags(), [&] { return inputFilters_.restState(); });
+        stage(kPkMsIn, midSide_.restIn(), [] { return true; });
+        stage(kPkToneIn, tone_.in.restFlags(), [&] { return tone_.in.restState(); });
+        stage(kPkComp, comp_.restFlags(), [&] { return comp_.restState(); });
+        stage(kPkTapeFront, tape_.restFlags(), [&] { return tape_.restFront(tapeRestY_); });
+        stage(kPkTapeDown, tape_.restFlags(), [&] { return tape_.restDown(tapeRestY_); });
+        stage(kPkTapeFull, tape_.restFlags(), [&] { return (!tape_.active || tapeLastZero_) && tape_.restFull(); });
+        stage(kPkToneOut, tone_.out.restFlags(), [&] { return tone_.out.restState(); });
+        stage(kPkChew, chew_.restFlags(), [&] { return chew_.restState(); });
+        stage(kPkDegrade, degrade_.restFlags(), [&] { return degrade_.restState(); });
+        stage(kPkWow, wow_.restFlags(wowZeros_), [&] { return wow_.restState(); });
+        stage(kPkLoss, loss_.restFlags(), [&] { return loss_.restState(); });
+        // The rest of the chain: the pad and the dry delay hold only +0 (the dry one has seen only +0 for
+        // longer than it is long), the makeup adds +0 (input_filters.h), and with no ramp or fade +0
+        // goes through the gains as +0; the dry/wet mix of +0 with the dry delay's zero (either sign) is
+        // +0. The sanitizer and the meter see +0.
+        stage(kPkOut,
+              !padFade_ && !dryWetRamp_ && !outGain_.ramp && zeroRun_ >= 128 && midSide_.restOut()
+                  && inputFilters_.restMakeupFlags(),
+              [&] { return co::allPlusZero(padDelay_.buf, 2 * 128) && inputFilters_.restMakeupState(); });
+    }
 
     static constexpr bool kLossReady = true;
 

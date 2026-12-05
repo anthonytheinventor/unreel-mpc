@@ -40,6 +40,20 @@ static inline F2 vmin2(F2 a, F2 b)
 #endif
 }
 
+// Idle parking (Unreel.cpp) compares bits, not values: +0 and -0 differ there
+static inline bool isPlusZero(F2 x) { const I2 b = ibits(x); return (b[0] | b[1]) == 0; }
+static inline bool sameBits(F2 a, F2 b) { const I2 d = ibits(a) ^ ibits(b); return (d[0] | d[1]) == 0; }
+static inline bool sameBits(I2 a, I2 b) { const I2 d = a ^ b; return (d[0] | d[1]) == 0; }
+// every float of p[0, n) is +0
+static inline bool allPlusZero(const void* p, int nFloats)
+{
+    typedef uint32_t U32 __attribute__((may_alias));
+    const U32* u = static_cast<const U32*>(p);
+    uint32_t acc = 0;
+    for (int i = 0; i < nFloats; ++i) acc |= u[i];
+    return acc == 0;
+}
+
 // 1 / x: on ARM a reciprocal estimate refined by two Newton steps (NEON has no vector divide)
 static inline F2 rcp(F2 x)
 {

@@ -72,6 +72,18 @@ struct ToneStage {
         smoothing = lowGain.isSmoothing() || highGain.isSmoothing() || tFreq.isSmoothing();
     }
 
+    // Idle parking (see Unreel.cpp): with no ramp the coefficients stand still, and a step of a copy
+    // on +0 shows whether +0 in gives +0 out and keeps the state
+    bool restFlags() const { return !smoothing; }
+    bool restState() const
+    {
+        if (!isPlusZero(z1)) return false;
+        ToneStage t = *this;
+        F2 v = splat(0.0f);
+        t.process(&v, 1);
+        return isPlusZero(v) && sameBits(t.z1, z1);
+    }
+
     void process(F2* x, int n)
     {
         for (int i = 0; i < n; ++i) {

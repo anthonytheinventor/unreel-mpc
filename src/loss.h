@@ -234,6 +234,28 @@ struct Loss {
         if (fading && fadeCount == 0) active = 1 - active;
     }
 
+    // Idle parking (see Unreel.cpp). At rest both FIR states and the azimuth delay hold only +0 (a sum
+    // of products of +0 is +0, and so is Lagrange3rd of +0 samples for every fraction it uses, 0 to 2),
+    // and the head bump is at a fixed point for +0 with +0 out (a step of a copy): +0 out, and only the
+    // positions in the rings move.
+    bool restFlags() const { return !isActive || (!bypass.fading && !fading && !azSmoothing[0] && !azSmoothing[1]); }
+    bool restState() const
+    {
+        if (!isActive) return true;
+        Peak b = bump[active];
+        const F2 y = b.process(splat(0.0f));
+        if (!isPlusZero(y) || !sameBits(b.s1, bump[active].s1) || !sameBits(b.s2, bump[active].s2)) return false;
+        for (const Fir& f : fir)
+            if (!allPlusZero(f.zl, 2 * order) || !allPlusZero(f.zr, 2 * order)) return false;
+        return allPlusZero(azDelay.buf, 2 * 512);
+    }
+    void restSkip(int n)
+    {
+        if (!isActive) return;
+        for (Fir& f : fir) f.w = ((f.w - n) % order + order) % order;
+        azDelay.w = (azDelay.w + n) & 511;
+    }
+
     void process(F2* x, int n, int pos)
     {
         if (!isActive) return;

@@ -52,6 +52,11 @@ struct DegradeFilter {
         a1 = (1.0f - c) / a0;
     }
     void setFreq(float f) { freq.setTargetValue(f); }
+    // Idle parking: the coefficient steps of n samples, as process () takes them
+    void restSkip(int n)
+    {
+        for (int i = 0; i < n && freq.isSmoothing(); ++i) calcCoefs(freq.getNextValue());
+    }
     inline F2 process(F2 x)
     {
         if (freq.isSmoothing()) calcCoefs(freq.getNextValue());
@@ -197,6 +202,24 @@ struct Chew {
         dropoutOn = !(mixSmooth.target == 0.0f && !mixSmooth.isSmoothing());
     }
 
+    // Idle parking (see Unreel.cpp). At rest (+0 in, the filter state +0) the dropout gives +0 for
+    // every mix in [0, 1] and power of 0 or more (the sign factor of +0 is +0), and the lowpass keeps
+    // +0 and gives +0 whatever its coefficients do (b0 = b1 > 0): +0 out. Only the ramps and the
+    // sample count move.
+    bool restFlags() const { return !active || !bypass.fading; }
+    bool restState() const { return !active || isPlusZero(filt.z1); }
+    void restSkip(int n)
+    {
+        if (!active) return;
+        if (dropoutOn)
+            for (int i = 0; i < n && (mixSmooth.isSmoothing() || powerSmooth.isSmoothing()); ++i) {
+                mixSmooth.getNextValue();
+                powerSmooth.getNextValue();
+            }
+        filt.restSkip(n);
+        sampleCounter += n;
+    }
+
     void process(F2* x, int n)
     {
         if (!active) return;
@@ -292,6 +315,28 @@ struct Degrade {
         noiseStart = noisePrev;
         noisePrev = noiseCur;
         gain.blockStart();
+    }
+
+    // Idle parking (see Unreel.cpp). At rest (+0 in, both filter states and the detector at +0, the
+    // detector not rising) the detector stays at +0; the noise is +0 when its level is 0, or is
+    // multiplied by the +0 envelope, and +0 plus either zero is +0; the lowpasses keep +0 (b0 = b1 > 0)
+    // and the gain (above 0) keeps it: +0 out. The noise generators and the filter ramps move.
+    bool restFlags() const
+    {
+        return !active || (!bypass.fading && (applyEnvelope || (noiseCur == 0.0f && noiseStart == 0.0f)));
+    }
+    bool restState() const
+    {
+        return !active || (isPlusZero(filters[0].z1) && isPlusZero(filters[1].z1) && !level.increasing
+                           && isPlusZero(splat(level.yOld)));
+    }
+    void restSkip(int n)
+    {
+        if (!active) return;
+        noiseRandom[0].skip(n);
+        noiseRandom[1].skip(n);
+        filters[0].restSkip(n);
+        filters[1].restSkip(n);
     }
 
     void process(F2* x, int n, int pos)

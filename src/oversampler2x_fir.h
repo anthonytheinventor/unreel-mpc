@@ -125,6 +125,13 @@ struct HalfBandFIR {
             return F2{acc[0] + acc[2], acc[1] + acc[3]};
         }
         inline F2 at(int j) const { return F2{old[2 * (o + j)], old[2 * (o + j) + 1]}; }
+        // Idle parking: k pushes of +0 into rings that hold only +0 move the positions and nothing else
+        bool allPlusZero() const { return co::allPlusZero(old, 4 * kLen) && co::allPlusZero(recent, 4 * kLen); }
+        void skip(int k)
+        {
+            o = (o + k) % kLen;
+            r = ((r - k) % kLen + kLen) % kLen;
+        }
     };
 
     static constexpr FirTaps<kUpSum> kUpTaps2{D::kUp, kUpPairs};

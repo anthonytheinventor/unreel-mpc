@@ -105,6 +105,33 @@ struct InputFilters {
         }
     }
 
+    // Idle parking (see Unreel.cpp). At rest, +0 in gives +0 out, +0 removed bands, and leaves both
+    // filters as they are: checked by stepping copies on +0. The removed bands already hold +0, which
+    // is what a step at rest writes there.
+    bool restFlags() const { return !active || !bypass.fading; }
+    bool restState() const
+    {
+        if (!active) return true;
+        for (int k = 0; k < 4; ++k)
+            if (!isPlusZero(lowCut.s[k]) || !isPlusZero(highCut.s[k])) return false;
+        LinkwitzRiley a = lowCut, b = highCut;
+        F2 y, removedLow, removedHigh;
+        a.process(splat(0.0f), removedLow, y);
+        b.process(y, y, removedHigh);
+        if (!isPlusZero(y) || !isPlusZero(removedLow) || !isPlusZero(removedHigh)) return false;
+        for (int k = 0; k < 4; ++k)
+            if (!sameBits(a.s[k], lowCut.s[k]) || !sameBits(b.s[k], highCut.s[k])) return false;
+        return allPlusZero(cutLow, 2 * kControlBlock) && allPlusZero(cutHigh, 2 * kControlBlock);
+    }
+    // The makeup at rest: the removed bands (+0, above) go into a delay that holds only +0, so it adds
+    // +0 (Lagrange3rd of +0 samples is +0 for every fraction it uses, 0 to 2)
+    bool restMakeupFlags() const { return !makeupActive || !makeupBypass.fading; }
+    bool restMakeupState() const { return !makeupActive || !makeupOn || allPlusZero(makeupDelay.buf, 2 * 256); }
+    void restMakeupSkip(int n)
+    {
+        if (makeupActive && makeupOn) makeupDelay.w = (makeupDelay.w + n) & 255;
+    }
+
     // At the output, after the latency compensation has set the makeup delay
     void startMakeupBlock(bool onNow, bool makeupNow, float delaySamples)
     {

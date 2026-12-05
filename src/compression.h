@@ -133,6 +133,40 @@ struct Compression {
         return x * vmin2(g, lev);
     }
 
+    // Idle parking (see Unreel.cpp). At rest the filters and the fractional delay hold +0 and the
+    // detector sits where a +0 input leaves it (its gain for +0 is the same every time while Amount
+    // does not move), checked by a step of a copy at the start of a control block, when every group
+    // takes the ramp's target. +0 in then gives +0 out, and only the group count moves.
+    bool restFlags() const { return !active || (!bypass.fading && !dbPlus.isSmoothing()); }
+    bool restState() const
+    {
+        if (!active) return true;
+        for (const F2& v : os.vUp) if (!isPlusZero(v)) return false;
+        for (const F2& v : os.vDown) if (!isPlusZero(v)) return false;
+        if (!isPlusZero(os.delayDown) || !isPlusZero(fracDelay.x1) || !isPlusZero(fracDelay.v)) return false;
+        Compression c = *this;
+        F2 v = splat(0.0f);
+        c.process(&v, 1);
+        if (!isPlusZero(v) || !sameBits(c.yOld, yOld) || !sameBits(c.increasing, increasing)) return false;
+        for (int k = 0; k < os.kUpStages; ++k) if (!sameBits(c.os.vUp[k], os.vUp[k])) return false;
+        for (int k = 0; k < os.kDownStages; ++k) if (!sameBits(c.os.vDown[k], os.vDown[k])) return false;
+        return sameBits(c.os.delayDown, os.delayDown) && sameBits(c.fracDelay.x1, fracDelay.x1)
+               && sameBits(c.fracDelay.v, fracDelay.v);
+    }
+    // n frames at rest: compressOne's group count, as 2n calls move it. A call that finds the count at
+    // 0 loads the group from the idle ramp (its target, every time), so one load stands for all.
+    void restSkip(int n)
+    {
+        if (!active) return;
+        const int calls = 2 * n;
+        if (calls > groupLeft) {
+            const float d = dbPlus.skip(kSimdWidth);
+            if (d <= 0.0f && !(d == groupDbPlus)) groupGain = dbToGainSimd(d);
+            groupDbPlus = d;
+        }
+        groupLeft = ((groupLeft - calls) % kSimdWidth + kSimdWidth) % kSimdWidth;
+    }
+
     void process(F2* x, int n)
     {
         if (!active) return;

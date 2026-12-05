@@ -136,12 +136,52 @@ struct WowFlutter {
                 v = 0.0f + (radius * std::sin(theta) / 1.41421356f) * gain;
             }
         } else {
-            for (float& v : ohNoise) {
-                noiseRand.nextInt();
-                noiseRand.nextInt();
-                v = 0.0f;
-            }
+            noiseRand.skip(2 * kControlBlock);   // two draws per value, as above
+            for (float& v : ohNoise) v = 0.0f;
         }
+    }
+
+    // One sample of the Ornstein-Uhlenbeck drift and its 10 Hz lowpass (process () and restSkip ());
+    // returns the lowpass output
+    inline float stepDrift(int k)
+    {
+        ohY += ohSqrtDelta * ohNoise[k] * ohAmt;
+        ohY += ohDamping * (ohMean - ohY) * ohT;
+        const float v3 = ohY - lpfS2;
+        const float v1 = lpfA2 * v3 + lpfA1 * lpfS1;
+        const float v2 = lpfA3 * v3 + lpfA2 * lpfS1 + lpfS2;
+        lpfS1 = 2.0f * v1 - lpfS1;
+        lpfS2 = 2.0f * v2 - lpfS2;
+        return v2;
+    }
+
+    // Idle parking (see Unreel.cpp). zeros: the +0 samples pushed into the delay since anything else
+    // (Unreel counts them); with every sample +0, a read anywhere is +0 (Lagrange3rd of +0 samples is +0
+    // for every fraction it uses, 0 to 2, and the clamped length is finite), and the DC blocker, at a
+    // fixed point for +0 (a step of a copy), gives +0: +0 out. Bypassed, the stage only moves its phases
+    // and fills the delay with +0. The phases, the drift and the delay's position move as in process ().
+    bool restFlags(int zeros) const
+    {
+        return zeros >= kDelaySize
+               && (!active || (!bypass.fading && !wowDepth.isSmoothing() && !flutterDepth.isSmoothing()));
+    }
+    bool restState() const
+    {
+        if (!active) return true;
+        DCBlocker d = dc;
+        const F2 y = d.process(splat(0.0f));
+        return isPlusZero(y) && __builtin_memcmp(&d, &dc, sizeof dc) == 0;
+    }
+    void restSkip(int n, int pos)
+    {
+        for (int i = 0; i < n; ++i) {
+            wowPhase += wowDelta;
+            if (active) stepDrift(pos + i);
+            fPhase1 += fDelta1;
+            fPhase2 += fDelta2;
+            fPhase3 += fDelta3;
+        }
+        delay.w = (delay.w + n) & (kDelaySize - 1);
     }
 
     void process(F2* x, int n, int pos)
@@ -159,13 +199,7 @@ struct WowFlutter {
             // WowProcess::getLFO
             wowPhase += wowDelta;
             const float curDepth = wowDepth.getNextValue() * wowAmp;
-            ohY += ohSqrtDelta * ohNoise[pos + i] * ohAmt;
-            ohY += ohDamping * (ohMean - ohY) * ohT;
-            const float v3 = ohY - lpfS2;
-            const float v1 = lpfA2 * v3 + lpfA1 * lpfS1;
-            const float v2 = lpfA3 * v3 + lpfA2 * lpfS1 + lpfS2;
-            lpfS1 = 2.0f * v1 - lpfS1;
-            lpfS2 = 2.0f * v2 - lpfS2;
+            const float v2 = stepDrift(pos + i);
             const float wowLFO = curDepth * (std::cos(wowPhase) + v2);
             // FlutterProcess::getLFO
             fPhase1 += fDelta1;

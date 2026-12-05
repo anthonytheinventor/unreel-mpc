@@ -146,6 +146,138 @@ struct TapeStage {
         }
     }
 
+    // ----- idle parking (see Unreel.cpp) -----
+    // The front of the stage (clip, up, solver) at rest: with +0 in, every up filter holds +0 (Min Phase:
+    // allpass states; Linear Phase: rings), so it hands +0 to every solver call; and the solver is at a
+    // fixed point for +0 (checked by a step of a copy: the same state after it), so every call returns
+    // the same value and moves nothing. The tape's remanence makes that value M a constant other than
+    // 0, so the down filters and the DC blocker after them keep running (processRestFront), and their
+    // output is not +0 in general. y: what solve () returns at rest.
+    bool restFlags() const
+    {
+        return !active || (!bypass.fading && !smoothing && !makeup.isSmoothing() && !switchPending);
+    }
+    bool restFront(F2& y) const
+    {
+        if (!active) return true;
+        if (!isPlusZero(hyst.H_n1) || !isPlusZero(hyst.H_d_n1)) return false;
+        if (linear) {
+            if (!fir.upState.allPlusZero() || (quad && !fir2.upState.allPlusZero())) return false;
+        } else {
+            for (const F2& v : os.vUp) if (!isPlusZero(v)) return false;
+            if (quad) for (const F2& v : os2.vUp) if (!isPlusZero(v)) return false;
+        }
+        Hysteresis h = hyst;
+        const F2 zero = splat(0.0f);
+        F2 M;
+        switch (solver) {
+            case kRK2: M = h.process<kRK2>(zero); break;
+            case kRK4: M = h.process<kRK4>(zero); break;
+            case kNR4: M = h.process<kNR4>(zero); break;
+            default:   M = h.process<kSTN>(zero); break;
+        }
+        if (!sameBits(h.M_n1, hyst.M_n1) || !sameBits(h.H_n1, hyst.H_n1) || !sameBits(h.H_d_n1, hyst.H_d_n1)
+            || h.resets != hyst.resets)
+            return false;
+        y = M * (float)makeup.target;   // solve (): the idle ramp's getNextValue () is its target
+        return true;
+    }
+    // n frames of +0 in with the front at rest: the up filters are left out (a Linear Phase ring only
+    // moves its positions), every solver call gives y, the down filters and the DC blocker run as in run().
+    void processRestFront(F2* x, int n, F2 y)
+    {
+        if (!active) return;
+        if (quad) {
+            if (linear) {
+                fir.upState.skip(n);
+                fir2.upState.skip(2 * n);
+                for (int i = 0; i < n; ++i) {
+                    const F2 d0 = fir2.down(y, y);
+                    const F2 d1 = fir2.down(y, y);
+                    x[i] = dc.process(fir.down(d0, d1));
+                }
+            } else {
+                for (int i = 0; i < n; ++i) x[i] = dc.process(downMin(y));
+            }
+        } else if (linear) {
+            fir.upState.skip(n);
+            for (int i = 0; i < n; ++i) x[i] = dc.process(fir.down(y, y));
+        } else {
+            for (int i = 0; i < n; ++i) x[i] = dc.process(downMin(y));
+        }
+    }
+    // Min Phase: the down filters fed y at every oversampled sample, as run() and run4() call them
+    static inline F2 downMin(Oversampler2x<HystFilters>& o1, Oversampler2x<HystFilters2>& o2, bool quad, F2 y)
+    {
+        if (quad) {
+            const F2 d0 = o2.down(y, y);
+            const F2 d1 = o2.down(y, y);
+            return o1.down(d0, d1);
+        }
+        return o1.down(y, y);
+    }
+    inline F2 downMin(F2 y) { return downMin(os, os2, quad, y); }
+    // The down filters at rest too (Min Phase). Fed the same y at every step, they settle into a pattern
+    // that repeats with the control block: from the state at a block's start, the block's 64 steps give
+    // the same 64 values and, after the block's snapToZero, the same start state again (a fixed point, a
+    // cycle of two that rounding keeps up, or states so small that the snap clears them every block and
+    // they grow back the same way). restDown, at the start of a control block, runs one block of steps on
+    // copies to show it, and keeps the 64 values and the states at both ends. processRestDown hands the
+    // DC blocker those values and leaves the filters where the steps would have: at the block's end the
+    // kept end state (which the snap turns into the start state), inside a block the start state stepped
+    // on with downMin itself.
+    Oversampler2x<HystFilters> restOsStart, restOsEnd;
+    Oversampler2x<HystFilters2> restOs2Start, restOs2End;
+    F2 restD[kControlBlock];
+    F2 restY = splat(0.0f);
+    bool restDown(F2 y)
+    {
+        if (!active) return true;
+        if (linear) return false;
+        Oversampler2x<HystFilters> a = os;
+        Oversampler2x<HystFilters2> b = os2;
+        for (int k = 0; k < kControlBlock; ++k) restD[k] = downMin(a, b, quad, y);
+        Oversampler2x<HystFilters> as = a;
+        Oversampler2x<HystFilters2> bs = b;
+        as.snapToZero();                // endBlock ()
+        if (quad) bs.snapToZero();
+        if (__builtin_memcmp(&as, &os, sizeof os) != 0 || __builtin_memcmp(&bs, &os2, sizeof os2) != 0) return false;
+        restOsStart = os;
+        restOs2Start = os2;
+        restOsEnd = a;
+        restOs2End = b;
+        restY = y;
+        return true;
+    }
+    // pos: the position of x[0] in the control block
+    void processRestDown(F2* x, int n, int pos)
+    {
+        if (!active) return;
+        for (int i = 0; i < n; ++i) x[i] = dc.process(restD[pos + i]);
+        if (pos + n == kControlBlock) {
+            os = restOsEnd;
+            os2 = restOs2End;
+        } else {
+            os = restOsStart;
+            os2 = restOs2Start;
+            for (int k = 0; k < pos + n; ++k) downMin(restY);
+        }
+    }
+    // The whole stage at rest: the down filters at a fixed point (one step leaves them as they are, so
+    // every step gives restD[0]), and the DC blocker fed that value at a fixed point too, with +0 out
+    // (steps of copies). Then nothing in the stage moves at all.
+    bool restFull() const
+    {
+        if (!active) return true;
+        Oversampler2x<HystFilters> a = os;
+        Oversampler2x<HystFilters2> b = os2;
+        const F2 d = downMin(a, b, quad, restY);
+        if (__builtin_memcmp(&a, &os, sizeof os) != 0 || __builtin_memcmp(&b, &os2, sizeof os2) != 0) return false;
+        DCBlocker c = dc;
+        const F2 v = c.process(d);
+        return isPlusZero(v) && __builtin_memcmp(&c, &dc, sizeof dc) == 0;
+    }
+
 private:
     template <Solver S, bool smooth>
     inline F2 solve(F2 H)

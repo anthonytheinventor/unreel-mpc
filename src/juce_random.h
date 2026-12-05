@@ -15,6 +15,22 @@
 
 namespace co {
 
+// n steps of the generator as one: seed -> seed * mul + add (mod 2^48), for n = 0 to 128
+struct LcgJumps {
+    uint64_t mul[129], add[129];
+    constexpr LcgJumps() : mul{}, add{}
+    {
+        uint64_t m = 1, a = 0;
+        for (int n = 0; n <= 128; ++n) {
+            mul[n] = m;
+            add[n] = a;
+            m = (m * 0x5deece66dULL) & 0xffffffffffffULL;
+            a = (a * 0x5deece66dULL + 11) & 0xffffffffffffULL;
+        }
+    }
+};
+inline constexpr LcgJumps kLcgJumps{};
+
 struct JuceRandom {
     int64_t seed = 1;
 
@@ -34,6 +50,11 @@ struct JuceRandom {
         return result == 1.0f ? 1.0f - std::numeric_limits<float>::epsilon() : result;
     }
     double nextDouble() { return (uint32_t)nextInt() / (std::numeric_limits<uint32_t>::max() + 1.0); }
+    // n calls of nextInt () with the results unused (0 <= n <= 128): the same seed afterwards
+    void skip(int n)
+    {
+        seed = (int64_t)((((uint64_t)seed) * kLcgJumps.mul[n] + kLcgJumps.add[n]) & 0xffffffffffffULL);
+    }
 };
 
 } // namespace co

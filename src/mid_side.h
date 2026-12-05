@@ -142,6 +142,15 @@ struct MidSide {
         }
     }
 
+    // Idle parking (see Unreel.cpp): without mid/side, fades or moving gains, +0 in is +0 out (the
+    // gains are never below 0) and nothing moves. Mid/side turns +0 into -0, so it never rests.
+    bool restIn() const { return !curMS && !inGain[0].gain.isSmoothing() && !inGain[1].gain.isSmoothing(); }
+    bool restOut() const
+    {
+        return !curMS && !fading && !pendingSwitch
+               && (!makeup || (!outGain[0].gain.isSmoothing() && !outGain[1].gain.isSmoothing()));
+    }
+
     // End of the control block: at the bottom of a fade the new mode takes over
     void endBlock()
     {
