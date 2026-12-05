@@ -155,7 +155,8 @@ The [user manual](manual/UNREEL-Manual.pdf) covers every page, control and progr
 - Every stage runs on a fixed internal control block of 64 samples, so the sound is the same at
   every MPC buffer size.
 - On a first-generation MPC (One+), one instance uses about 8 % of a core at the Default program
-  and about 13 % with every stage on in NR4. At 4x those become about 13 % and 18 %. RK2 costs the least. NR4 is upstream's
+  and about 13 % with every stage on in NR4. At 4x those become about 13 % and 18 %. Many programs
+  use far less while the input is silent. RK2 costs the least. NR4 is upstream's
   default mode; each program keeps the mode its preset was made in (46 RK2, 40 NR4, 5 RK4, 2 STN).
 - Two deliberate changes from upstream: the hysteresis resets when its state runs away (upstream
   blows up with a hot input and Bias at 100 %), and Degrade's envelope starts with the right time
@@ -171,7 +172,7 @@ The [user manual](manual/UNREEL-Manual.pdf) covers every page, control and progr
 <summary><b>Build from source</b></summary>
 <br>
 
-UNREEL builds with the MPC Plugin SDK. From the SDK folder:
+UNREEL builds with the MPC Plugin SDK 1.1. From the SDK folder:
 
 ```
 python tools/build.py plugins/UNREEL
