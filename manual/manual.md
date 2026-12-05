@@ -291,16 +291,16 @@ At 4x the tape's harmonics get twice the room before they fold back, so a hard-d
 
 Linear Phase keeps the top octave in time with the dry sound, which helps when you blend with Dry/Wet.
 
-## The latency the MPC sees
+## Latency
 
-UNREEL reports one latency and keeps it, whatever stages run. Only the two oversampling switches change it. At 44.1 kHz:
+UNREEL delays its sound by one fixed amount, whatever stages run. Only the two oversampling switches change it. At 44.1 kHz:
 
 | RATE | FILTER: MIN PHASE | FILTER: LINEAR PHASE |
 |---|---|---|
 | **2X** | {{latency_min}} samples ({{latency_min_ms}} ms) | {{latency_linear}} samples ({{latency_linear_ms}} ms) |
 | **4X** | {{latency_min4}} samples ({{latency_min4_ms}} ms) | {{latency_linear4}} samples ({{latency_linear4_ms}} ms) |
 
-When a stage is off, UNREEL pads the sound so the total stays the same; switching a stage never moves the sound in time. The MPC uses the figure to keep the track in time with the others. After you flip either oversampling switch, UNREEL tells the MPC the new figure about half a second after the switch settles, once no knob is being turned. Programs leave the BACK page's switches as they are.
+When a stage is off, UNREEL pads the sound so the total stays the same; switching a stage never moves the sound in time. The MPC doesn't compensate a plugin's latency, so the track plays this much later than the others: under a millisecond at the default 2x Min Phase, 2.2 ms at 4x Linear Phase. Flipping either switch fades the tape stage out and back in over two blocks of 64 samples, so it does not click. Programs leave the BACK page's switches as they are.
 
 ## What it costs
 
@@ -348,7 +348,7 @@ UNREEL moves the playback time back and forth with a delay line, as an uneven tr
 - **Wow** is the slow wobble: a cosine at **Wow Rate** (0 to 3.5 Hz), with **Wow Variance** mixing in a random drift and **Wow Drift** making its speed wander.
 - **Flutter** is the fast one: a cosine at **Flutter Rate** (0.1 to 100 Hz) with its second and third harmonics, for the rough, uneven flutter of a real capstan.
 
-Both depth knobs have steep curves at the top. The wow and flutter stage runs as soon as either depth is above 0, and it rests while both are at 0.
+Both depth knobs have steep curves at the top, and flat ones at the bottom: Wow Depth does nothing up to 1.0 and Flutter Depth nothing up to 0.2. The wow and flutter stage runs once either depth passes that point, and it rests while both are below it.
 
 ## SYNC
 
@@ -422,7 +422,7 @@ break: no
 
 **Dry/Wet** blends the processed sound with the untouched input. UNREEL delays the input by its latency, so the two line up while the wow and flutter stage rests.
 
-The wow and flutter stage delays the processed sound by at least 350 samples (about 8 ms) as soon as either depth is above 0, plus the swing of the wow, and the dry sound has no such delay. **With wow or flutter on, Dry/Wet below 100 % combs**: the two copies cancel at regular frequencies, and the notches sweep as the delay moves. It sounds like a flanger or a chorus. CHOW Tape Model behaves the same way.
+The wow and flutter stage delays the processed sound by at least 350 samples (about 8 ms) while it runs (Wow Depth above 1.0 or Flutter Depth above 0.2), plus the swing of the wow, and the dry sound has no such delay. **With wow or flutter on, Dry/Wet below 100 % combs**: the two copies cancel at regular frequencies, and the notches sweep as the delay moves. It sounds like a flanger or a chorus. CHOW Tape Model behaves the same way.
 
 For a parallel tape sound without the comb, turn both wow and flutter depths to 0 before you blend.
 
@@ -464,9 +464,11 @@ UNREEL keeps CHOW Tape Model's processing. With the same settings, the same inpu
 
 ## In time
 
-- **Constant latency.** CHOW Tape Model reports a latency that changes as stages switch on and off. UNREEL reports one figure and pads the sound to keep it; only the two oversampling switches change it.
+- **Constant latency.** CHOW Tape Model's latency changes as stages switch on and off. UNREEL keeps one fixed delay and pads the sound to hold it; only the two oversampling switches change it.
 - **The same sound at any buffer size.** The MPC calls a plugin with anywhere from 32 to 512 samples at a time. CHOW Tape Model does several things once per call: start a fade, pick a new wow drift, refresh the degrade stage. UNREEL does them every 64 samples, whatever the MPC's setting, so its output does not change with the buffer size.
-- **Oversampling switches cleanly.** Flipping FILTER or RATE starts the new filters from silence.
+- **Oversampling switches cleanly.** Flipping FILTER or RATE fades the tape stage out, switches the filters and fades it back in. CHOW Tape Model switches at once.
+- **Program changes don't click.** Choosing a program while the music plays fades the sound out over 64 samples, starts every stage fresh with the new settings, and brings the sound back in over about 50 ms. CHOW Tape Model keeps the stages running instead, and a stage the new preset switches on can start with a burst of what it held before.
+- **COMP comes in smoothly.** The first time you switch COMP on, its detector starts at full level. CHOW Tape Model starts it at silence, which ducks the sound for about a third of a second.
 
 ## In the controls
 

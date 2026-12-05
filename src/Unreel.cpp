@@ -199,17 +199,48 @@ public:
     {
         (void)maxBlockSize;
         sampleRate_ = sampleRate;
-        reset();
+        hardReset();
         // The latency for the oversampling as it stands, written where the host reads it as it
-        // starts the plugin (this is the host's own call), so the helper thread only has a later
-        // change to tell it
+        // starts the plugin. The MPC does not compensate a plugin's latency (tested with CHIMERA MPC
+        // on a One+, 2026-12-04), so UNREEL does not report later changes.
         const int latency = constantLatency(sampleRate, on(kOsMode), on(kOsFactor));
         if (effect_ != nullptr) effect_->initialDelay = latency;
-        latencyTold_.store(latency, std::memory_order_relaxed);
+    }
+
+    // The framework calls reset() after a resume (from its own resume, after prepare) and on the
+    // first block after a program or a saved state is loaded. A resume starts from silence, as
+    // upstream's prepareToPlay. A load while the music plays first fades the output out over 64
+    // samples (it used to cut to silence at once: a click), then starts every stage from silence
+    // with the new settings; upstream's start-up ramps (the 50 ms balance ramp, Dry/Wet from 1 %)
+    // bring the sound back in. Gliding to the new settings without the reset (upstream's way) was
+    // tried and rejected: stages switched on by the load start with bursts up to twice the level.
+    void reset() override
+    {
+        if (hardNext_.exchange(false)) { hardReset(); loadPhase_ = 0; loadGain_ = 1.0f; return; }
+        loadPhase_ = 1;                        // fade out, then loadReset()
+        loadLeft_ = kLoadFade;
+        loadStep_ = -loadGain_ / (float)kLoadFade;
+    }
+    void requestHardReset() { hardNext_.store(true); }
+
+    static constexpr int kLoadFade = 64;
+    int loadPhase_ = 0, loadLeft_ = 0;       // 0 none, 1 fading out before a load's reset
+    float loadGain_ = 1.0f, loadStep_ = 0.0f;
+
+    // A load's reset, once the output has faded out: every stage from silence
+    void loadReset()
+    {
+        hardReset();
+        if (on(kCompOn)) comp_.primeUnity();     // the detector starts at full level, not at silence
+    }
+
+    void clearMeters()
+    {
+        msIn_ = msOut_ = blockSqIn_ = blockSqOut_ = 0.0f;
     }
 
     // ChowtapeModelAudioProcessor::prepareToPlay
-    void reset() override
+    void hardReset()
     {
         const double sr = sampleRate_;
         inGain_.prepare();
@@ -233,8 +264,8 @@ public:
         dryWet_ = lastDryWet_ = get(kDryWet) / 100.0f;
         latency_ = constantLatency(sr, on(kOsMode), on(kOsFactor));
         ctrlPos_ = 0;
-        // The framework calls reset() after a program or a saved state is loaded: have the screen
-        // drawn again once the next block has run, so the knobs show the new values.
+        // have the screen drawn again once the next block has run, so the knobs show the new values
+        clearMeters();
         tellHost_.store(true);
         syncBaseline_.store(true);
     }
@@ -265,17 +296,33 @@ public:
         int pos = 0;
         while (pos < numFrames) {
             if (ctrlPos_ == 0) startControlBlock();
-            const int n = std::min(numFrames - pos, co::kControlBlock - ctrlPos_);
+            int n = std::min(numFrames - pos, co::kControlBlock - ctrlPos_);
+            if (loadPhase_ == 1) n = std::min(n, loadLeft_);   // the fade-out ends at a piece's end
             co::F2 x[co::kControlBlock];
-            for (int i = 0; i < n; ++i)
-                x[i] = co::F2{inL != nullptr ? inL[pos + i] : 0.0f, inR != nullptr ? inR[pos + i] : 0.0f};
+            for (int i = 0; i < n; ++i) {
+                const float l = inL != nullptr ? inL[pos + i] : 0.0f, r = inR != nullptr ? inR[pos + i] : 0.0f;
+                // a NaN or infinite sample from the plugin before UNREEL would stay in the filters
+                // and mute the track: it counts as silence
+                x[i] = co::F2{std::isfinite(l) ? l : 0.0f, std::isfinite(r) ? r : 0.0f};
+            }
             processSegment(x, n);
+            if (loadPhase_ != 0)
+                for (int i = 0; i < n; ++i) {
+                    if (loadLeft_ > 0) { loadGain_ += loadStep_; --loadLeft_; }
+                    x[i] = x[i] * loadGain_;
+                }
             for (int i = 0; i < n; ++i) {
                 left[pos + i] = x[i][0];
                 if (right != nullptr) right[pos + i] = x[i][1];
             }
             ctrlPos_ += n;
             pos += n;
+            if (loadPhase_ == 1 && loadLeft_ == 0) {   // faded out: reset (it starts a new control
+                loadReset();                            // block); the start-up ramps bring it back
+                loadPhase_ = 0;
+                loadGain_ = 1.0f;
+                continue;
+            }
             if (ctrlPos_ == co::kControlBlock) {
                 endControlBlock();
                 ctrlPos_ = 0;
@@ -496,8 +543,11 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
         for (int i = 0; i < n; ++i)
             for (int c = 0; c < 2; ++c)
                 if (!(std::fabs(x[i][c]) < 100.0f)) bad = true;
-        if (bad)
+        if (bad) {
             for (int i = 0; i < n; ++i) x[i] = co::splat(0.0f);
+            requestHardReset();      // the next block starts from a full reset
+            stateLoadPending_.store(true, std::memory_order_release);
+        }
         for (int i = 0; i < n; ++i) blockSqOut_ += x[i][0] * x[i][0] + x[i][1] * x[i][1];
     }
 
@@ -561,7 +611,6 @@ protected:   // protected so the desktop test tools (tools/test) can look inside
     static constexpr float kZeroVuDbfs[3] = {-18.0f, -14.0f, -12.0f};   // Meter Cal's choices
     static constexpr float kStepsPerSecondAt15 = 1.5f;   // spoke steps per second at 15 ips
     static constexpr float kMeterTau = 0.1f;             // seconds, on the mean square
-    static constexpr int kLatencySteady = 10;            // looks (0.5 s) a new latency holds before the host is told
     static constexpr int kWarmUpLooks = 20;              // looks (1 s) after a resume before the helper calls the host
 
     void startNotifier()
@@ -592,7 +641,8 @@ public:
     // The host chose a program (the sync menus let go: a program brings its own rates), or loaded a
     // saved state (they keep what was saved; the state supersedes a program chosen just before it)
     void programChosen() { programChosen_.store(true); }
-    void stateLoaded() { programChosen_.store(false); }
+    void stateLoaded() { programChosen_.store(false); syncBaseline_.store(true); }
+    void holdSync(bool on) { syncHeld_.store(on); }
 
 protected:
     // Audio thread, once per control block
@@ -673,7 +723,6 @@ protected:
         int warm = 0;                                     // looks since the host last resumed the plugin
         int knobLooks = 0;
         bool unshown = false;
-        int latCandidate = -1, latStable = 0;
         SyncLink links[2] = {{kFlutterSync, kFlutterRate, true}, {kWowSync, kWowRate, false}};
         auto tell = [&](int index) { if (speaking()) notifyHostParameterChanged(index); };
         for (;;) {
@@ -705,6 +754,7 @@ protected:
                 requestDisplayUpdate();
             }
             // The sync menus
+            if (syncHeld_.load()) continue;   // a state is being loaded: look again in 50 ms
             if (programChosen_.exchange(false)) {
                 for (SyncLink& l : links) {
                     if (getInt(l.sync) != 0) { setNormalised(l.sync, 0.0f); tell(l.sync); }
@@ -734,26 +784,16 @@ protected:
                     }
                 }
             }
-            // The Oversampling and OS Factor switches change the latency: the host is told once the new figure has
-            // held for half a second and nothing is being turned (CHIMERA's and VHS Vibes' pattern)
-            // (read from the stored values, never through knob(): its cache belongs to the audio thread)
-            const int wantLatency = constantLatency(sampleRate_, getNormalised(kOsMode) >= 0.5f, getNormalised(kOsFactor) >= 0.5f);
-            if (wantLatency != latCandidate) { latCandidate = wantLatency; latStable = 0; }
-            else if (latStable < kLatencySteady) ++latStable;
-            if (latStable >= kLatencySteady && knobLooks == 0 && speaking()
-                && wantLatency != latencyTold_.load(std::memory_order_relaxed)) {
-                latencyTold_.store(wantLatency, std::memory_order_relaxed);
-                setLatency(wantLatency);
-            }
         }
     }
 
     float reelPos_ = 0.0f, msIn_ = 0.0f, msOut_ = 0.0f, blockSqIn_ = 0.0f, blockSqOut_ = 0.0f;
     std::atomic<float> visReel_{0.0f}, visIn_{0.0f}, visOut_{0.0f};
     std::atomic<bool> started_{false}, suspended_{false}, quit_{false}, knobMoved_{false};
-    std::atomic<bool> tellHost_{false};    // reset() ran (a load, or a resume): redraw after the next block
+    std::atomic<bool> tellHost_{false};
+    std::atomic<bool> hardNext_{true};     // the next reset() is a full one (a resume, or the first)
+    std::atomic<bool> syncHeld_{false};    // a state is being loaded: the sync logic waits    // reset() ran (a load, or a resume): redraw after the next block
     std::atomic<bool> redrawDue_{false};   // the helper asks the MPC to draw the screen again
-    std::atomic<int> latencyTold_{41};     // what the host was last given (prepare, then the helper thread)
     std::atomic<float> bpm_{120.0f};        // the host's tempo (upstream's default until the host gives one)
     std::atomic<float> barQuarters_{4.0f};  // quarter notes in a bar, from the time signature
     std::atomic<bool> programChosen_{false}, syncBaseline_{false};
@@ -772,7 +812,14 @@ static VstIntPtr unreelDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, V
         else p->goQuiet();
     }
     if (p != nullptr && opcode == effSetProgram) p->programChosen();
-    if (p != nullptr && opcode == effSetChunk) p->stateLoaded();
+    if (p != nullptr && opcode == effMainsChanged && value != 0) p->requestHardReset();
+    if (p != nullptr && opcode == effSetChunk) {
+        p->stateLoaded();
+        p->holdSync(true);       // the helper reads nothing half-loaded
+        const VstIntPtr r = mpc::detail::dispatcher(e, opcode, index, value, ptr, opt);
+        p->holdSync(false);      // (stateLoaded's baseline is taken at the helper's next look)
+        return r;
+    }
     return mpc::detail::dispatcher(e, opcode, index, value, ptr, opt);
 }
 

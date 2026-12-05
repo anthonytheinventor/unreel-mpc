@@ -51,7 +51,7 @@ original plugin, stage by stage.
 - **tempo sync** for wow and flutter: note lengths for flutter, bars for wow, triplets on both,
   following the project's tempo and time signature, or **Tape** to lock them to the motor speed
 - **2x** or **4x** oversampling with **Min Phase** or **Linear Phase** filters, switched on the
-  machine's back panel, with the latency reported to the MPC
+  machine's back panel
 - a constant latency, so the dry and wet paths stay aligned however the stages switch
 - reels that turn and VU meters that follow the signal
 - 93 programs: upstream's presets, plus Init
@@ -148,14 +148,15 @@ The [user manual](manual/UNREEL-Manual.pdf) covers every page, control and progr
   | **2x** | 41 samples (0.9 ms) | 86 samples (2.0 ms) |
   | **4x** | 42 samples (1.0 ms) | 97 samples (2.2 ms) |
 
-  The MPC hears of a change half a second after a switch settles.
+  The MPC doesn't compensate a plugin's latency, so the track plays this much later than the
+  others: under a millisecond at the default 2x Min Phase.
 - 4x runs upstream's own design: two 2x stages in a row, the second with gentler filters. It
   roughly doubles the cost of the tape stage, and it is off unless you turn it on.
 - Every stage runs on a fixed internal control block of 64 samples, so the sound is the same at
   every MPC buffer size.
 - On a first-generation MPC (One+), one instance uses about 8 % of a core at the Default program
-  and about 13 % with every stage on in NR4. At 4x those become about 13 % and 18 %. RK2 costs the least; NR4 is the default because the
-  presets were made with it.
+  and about 13 % with every stage on in NR4. At 4x those become about 13 % and 18 %. RK2 costs the least. NR4 is upstream's
+  default mode; each program keeps the mode its preset was made in (46 RK2, 40 NR4, 5 RK4, 2 STN).
 - Two deliberate changes from upstream: the hysteresis resets when its state runs away (upstream
   blows up with a hot input and Bias at 100 %), and Degrade's envelope starts with the right time
   constants (upstream mutes, then bursts, on a fresh instance).

@@ -35,6 +35,7 @@ struct Compression {
     float groupDbPlus = 0.0f;   // dbPlus for the current group of four oversampled samples
     float groupGain = 1.0f;     // the gain of the group, when it does not depend on the input
     int groupLeft = 0;
+    bool fresh = true;          // the detector has not run since prepare
 
     void prepare(double sampleRate, bool onNow)
     {
@@ -49,6 +50,14 @@ struct Compression {
         yOld = splat(0.0f);
         increasing = I2{-1, -1};
         groupLeft = 0;
+        fresh = true;
+    }
+
+    // after a load's reset with COMP on: the detector starts at full level, not at silence
+    void primeUnity()
+    {
+        yOld = splat(1.0f);
+        fresh = false;
     }
 
     static float timeConstant(float ms, float expFactor)
@@ -60,6 +69,11 @@ struct Compression {
     {
         active = bypass.startBlock(onNow);
         if (!active) return;
+        // Upstream's detector starts at 0 (silence), so switching COMP on for the first time ducks the
+        // sound for about 0.3 s. Switched on while audio plays, a detector that has not run yet
+        // starts at unity instead. A COMP that is on from the start runs as upstream's.
+        if (fresh && bypass.fading) yOld = splat(1.0f);
+        fresh = false;
         dbPlus.setTargetValue(amountDb);
         // LevelDetector::setParameters (attack, release) called as (release, attack)
         tauAtt = timeConstant(releaseMs, expFactor);

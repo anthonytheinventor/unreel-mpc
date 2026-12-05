@@ -62,7 +62,7 @@ note: The wow delays the sound by up to about 45 ms at 10. A faster Wow Rate giv
 what: How far the tape's speed swings in the fast flutter. Flutter adds three related wobbles (a fundamental and its second and third harmonics) on top of the wow.
 listen: A fast warble or a rough, grainy shimmer, depending on Flutter Rate.
 try: 2.0 gives a light flutter at the default rate; 8.0 with Wow Depth 8.0 is the chorus of Woozy Chorus.
-note: Once either depth is above 0, the wow and flutter stage runs and delays the sound by at least 350 samples (about 8 ms). See the chapter on Dry/Wet.
+note: Once Wow Depth passes 1.0 or Flutter Depth passes 0.2, the wow and flutter stage runs and delays the sound by at least 350 samples (about 8 ms). See the chapter on Dry/Wet.
 
 ## Dry/Wet
 what: The blend of the processed sound with the untouched input. At 100 % you hear only the tape; at 0 % only the input. UNREEL delays the dry sound by the plugin's latency so the two line up.
@@ -246,7 +246,7 @@ what: Undoes Balance at the output, so Balance changes the saturation of each ch
 
 ## Oversampling
 what: The filter type of the tape stage's oversampling, on the FILTER switch. **Min Phase** (lever down) uses minimum-phase filters: the top octave shifts in phase, and the latency stays short. **Linear Phase** (lever up) keeps every frequency's timing and adds latency.
-note: Programs leave this switch alone. The MPC learns the new latency about half a second after the switch settles; the chapter on oversampling has the figures.
+note: Programs leave this switch alone. A flip fades the tape stage out and back in, so it does not click. Linear Phase adds latency, which the MPC does not compensate; the chapter on oversampling has the figures.
 try: Linear Phase when you blend the tape with Dry/Wet, so the top octave stays in time with the dry sound.
 
 ## OS Factor

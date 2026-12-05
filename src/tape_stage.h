@@ -85,9 +85,26 @@ struct TapeStage {
 
     // Once at the start of every control block (BypassProcessor::processBlockIn and the start of
     // HysteresisProcessor::processBlock). Knob values as the parameters hold them.
+    // A FILTER or RATE flip while the stage plays: one control block fades the stage out with the
+    // old filters, the next switches them and fades the stage back in (the stage keys' fade), so
+    // the flip does not click. Upstream switches at once.
+    bool switchPending = false;
+
     void startBlock(bool onNow, int mode, bool linearNow, bool quadNow, float driveKnob, float satKnob, float biasKnob)
     {
-        active = bypass.startBlock(onNow);
+        const bool change = linearNow != linear || quadNow != quad;
+        if (switchPending) {
+            switchPending = false;
+            active = bypass.startBlock(onNow);
+        } else if (change && onNow && bypass.prevOn) {
+            switchPending = true;
+            active = bypass.startBlock(false);
+            if (!active) return;
+            linearNow = linear;      // this block still runs the old filters
+            quadNow = quad;
+        } else {
+            active = bypass.startBlock(onNow);
+        }
         if (!active) return;
         if (linearNow != linear || quadNow != quad) {   // HysteresisProcessor::setOversampling
             if (quadNow != quad) hyst.setSampleRate(fs * (quadNow ? 4.0 : 2.0));
